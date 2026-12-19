@@ -19,6 +19,11 @@ local function frame(_,name)
  return f
 end
 CreateFrame=frame UIParent=frame()
+Minimap=frame() GameTooltip=frame()
+function Minimap:GetFrameLevel() return 2 end
+function Minimap:GetCenter() return 80,80 end
+function Minimap:GetEffectiveScale() return 1 end
+function GetCursorPosition() return 160,80 end
 local faction=arg[1] or "Horde"
 local class=arg[2] or "HUNTER"
 local race=arg[3] or "Skyborne"
@@ -165,3 +170,26 @@ if arg[5]=="deep" then
 end
 collectgarbage()
 print("Additional checks passed",math.floor(collectgarbage("count")/1024).." MiB after collection")
+local launcher=assert(TrailLedgerMinimapButton)
+cmd("unlock")
+launcher.scripts.OnDragStart()
+launcher.scripts.OnUpdate()
+launcher.scripts.OnDragStop()
+assert(saved.minimapAngle==0 and not launcher.scripts.OnUpdate)
+cmd("lock")
+launcher.scripts.OnDragStart()
+assert(not launcher.scripts.OnUpdate)
+cmd("center")
+assert(saved.minimapAngle==nil)
+cmd("route")
+local objective=a.current
+cmd("")
+assert(not panel:IsShown())
+TrailLedgerJournal:Hide()
+launcher.scripts.OnClick()
+assert(TrailLedgerJournal:IsShown() and a.journalState()=="options")
+assert(not panel:IsShown() and objective==a.current)
+cmd("gear")
+launcher.scripts.OnClick()
+assert(a.journalState()=="options")
+print("Minimap launcher checks passed")

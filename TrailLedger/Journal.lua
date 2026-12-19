@@ -330,3 +330,73 @@ function a.journalUpdate(item)
  else loadView(view,query,items[pos]) end
 end
 a.journalState=function() return view,items,pos,detail end
+
+-- Keep the launcher independent of the tracker and journal visibility.
+function a.initMinimap(db)
+ if not Minimap or a.minimapButton then return end
+ local b=CreateFrame("Button","TrailLedgerMinimapButton",Minimap)
+ a.minimapButton=b
+ b:SetSize(32,32)
+ b:SetFrameStrata("MEDIUM")
+ b:SetFrameLevel(Minimap:GetFrameLevel()+8)
+ b:RegisterForClicks("LeftButtonUp")
+ b:RegisterForDrag("LeftButton")
+ b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+ local back=b:CreateTexture(nil,"BACKGROUND")
+ back:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+ back:SetSize(26,26)
+ back:SetPoint("CENTER")
+ local icon=b:CreateTexture(nil,"ARTWORK")
+ icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
+ icon:SetSize(20,20)
+ icon:SetPoint("CENTER")
+ local border=b:CreateTexture(nil,"OVERLAY")
+ border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+ border:SetSize(54,54)
+ border:SetPoint("TOPLEFT",0,0)
+ local function position()
+  local angle=db.minimapAngle or math.rad(225)
+  local x,y=math.cos(angle),math.sin(angle)
+  if GetMinimapShape and GetMinimapShape()=="SQUARE" then
+   local scale=math.max(math.abs(x),math.abs(y))
+   x,y=x/scale,y/scale
+  end
+  b:ClearAllPoints()
+  b:SetPoint("CENTER",Minimap,"CENTER",x*(Minimap:GetWidth()/2+4),y*(Minimap:GetHeight()/2+4))
+ end
+ function a.resetMinimap() db.minimapAngle=nil position() end
+ local function drag()
+  local cx,cy=Minimap:GetCenter()
+  if not cx then return end
+  local x,y=GetCursorPosition()
+  local scale=Minimap:GetEffectiveScale()
+  local dx,dy=x/scale-cx,y/scale-cy
+  if dx*dx+dy*dy>1 then
+   local angle=math.acos(math.max(-1,math.min(1,dx/math.sqrt(dx*dx+dy*dy))))
+   db.minimapAngle=dy<0 and -angle or angle
+   position()
+  end
+ end
+ b:SetScript("OnDragStart",function()
+  if db.locked then return end
+  GameTooltip:Hide()
+  b:SetScript("OnUpdate",drag)
+ end)
+ local function stop() b:SetScript("OnUpdate",nil) end
+ b:SetScript("OnDragStop",stop)
+ b:SetScript("OnHide",stop)
+ b:SetScript("OnEnter",function()
+  GameTooltip:SetOwner(b,"ANCHOR_LEFT")
+  GameTooltip:AddLine("Trail Ledger",.97,.76,.42)
+  GameTooltip:AddLine("Left-click to open Options",.4,.91,.78)
+  if not db.locked then GameTooltip:AddLine("Drag to move around the minimap",.8,.85,.9) end
+  GameTooltip:Show()
+ end)
+ b:SetScript("OnLeave",function() GameTooltip:Hide() end)
+ b:SetScript("OnClick",function()
+  GameTooltip:Hide()
+  a.openJournal("options")
+ end)
+ Minimap:HookScript("OnSizeChanged",position)
+ position()
+end

@@ -202,7 +202,7 @@ local function track(view,row,p)
     render()
 end
 addon.bindJournal({list=list,refresh=render,lock=lock,visible=visible,track=track,
-    reset=function() place(true) placeArrow(true) end})
+    reset=function() place(true) placeArrow(true) if addon.resetMinimap then addon.resetMinimap() end end})
 local function journal()
     if TrailLedgerJournal:IsShown() then TrailLedgerJournal:Hide() return end
     if mode=="Tracked" and current and current.id then addon.openJournal("Find",tostring(current.id))
@@ -260,6 +260,7 @@ local function login()
     place=addon.movable(panel,db,"panelPosition",0)
     placeArrow=addon.movable(addon.arrow,db,"arrowPosition",UIParent:GetHeight()*.33)
     lock(db.locked or false)
+    addon.initMinimap(db)
     if not db.hidden then panel:Show() end
     print("Trail Ledger loaded. /trail toggles the guide. /trail help for commands.")
 end
@@ -416,6 +417,7 @@ SlashCmdList.TRAILLEDGER=function(msg)
     elseif msg=="center" then
         place(true)
         placeArrow(true)
+        if addon.resetMinimap then addon.resetMinimap() end
     elseif msg=="lock" then lock(true)
     elseif msg=="unlock" then lock(false)
     elseif msg=="arrow" then db.noArrow=not db.noArrow

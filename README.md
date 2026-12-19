@@ -1,4 +1,4 @@
-# Trail Ledger 3.0.0-alpha2
+# Trail Ledger 3.0.0-alpha3
 
 Personal English-language WoW Forever build for interface 16001. No required addons. Data is included. Auctionator, if present, can supply cached prices. This is an offline-tested alpha. A real-client test is still needed.
 
@@ -7,6 +7,8 @@ Personal English-language WoW Forever build for interface 16001. No required add
 Close the game before replacing the addon. Run the included installer from the extracted folder with `bash Install-TrailLedger.sh` on the original Linux machine, or copy only TrailLedger into the Forever Interface/AddOns folder after backing up the old folder. Start the game, enable Trail Ledger and type `/trail menu`. Check `/trail help` for indexing status. Upgrading from Alpha 1 retains your route position. Older beta saves restart at your level. Per-character settings, positions and checkmarks are retained. Back up character SavedVariables separately before switching versions. To roll back, close the game and replace the new folder with the old one from Interface/TrailLedger-backups.
 
 ## Guide
+
+Left-click the **map icon** on the lower-left minimap rim to open Options, even with the tracker hidden. Drag it around the rim to reposition it. Lock positions prevents dragging. Reset positions or `/trail center` restores the default.
 
 Open the main journal with **Journal** on the tracker or `/trail journal`. The seven tabs cover Journey, Dungeons, Equipment, Character, Trades, Travel and Options. Choose a section, search with Enter, then select a result on the left. Scroll the detail pane for long entries. Press Escape to close. The tracker keeps guiding you while you browse.
 
