@@ -1,14 +1,18 @@
-# Trail Ledger 3.0.0-alpha1
+# Trail Ledger 3.0.0-alpha2
 
 Personal English-language WoW Forever build for interface 16001. No required addons. Data is included. Auctionator, if present, can supply cached prices. This is an offline-tested alpha. A real-client test is still needed.
 
 ## First run
 
-Close the game before replacing the addon. Run the included installer from the extracted folder with `bash Install-TrailLedger.sh` on the original Linux machine, or copy only TrailLedger into the Forever Interface/AddOns folder after backing up the old folder. Start the game, enable Trail Ledger and type `/trail menu`. Check `/trail help` for indexing status. The first load rebuilds your position from level because the step numbers changed. Per-character settings, positions and checkmarks are retained. Back up character SavedVariables separately before switching versions. To roll back, close the game and replace the new folder with the old one from Interface/TrailLedger-backups.
+Close the game before replacing the addon. Run the included installer from the extracted folder with `bash Install-TrailLedger.sh` on the original Linux machine, or copy only TrailLedger into the Forever Interface/AddOns folder after backing up the old folder. Start the game, enable Trail Ledger and type `/trail menu`. Check `/trail help` for indexing status. Upgrading from Alpha 1 retains your route position. Older beta saves restart at your level. Per-character settings, positions and checkmarks are retained. Back up character SavedVariables separately before switching versions. To roll back, close the game and replace the new folder with the old one from Interface/TrailLedger-backups.
 
 ## Guide
 
-Use the Guide button or prefix each command below with /trail. Back and Next page through results. Expanded mode shows dungeon shortcuts. Compact, lock, unlock, center, arrow, line, hints and tips control the display. A command without arguments toggles the panel.
+Open the main journal with **Journal** on the tracker or `/trail journal`. The seven tabs cover Journey, Dungeons, Equipment, Character, Trades, Travel and Options. Choose a section, search with Enter, then select a result on the left. Scroll the detail pane for long entries. Press Escape to close. The tracker keeps guiding you while you browse.
+
+Select **Track** to follow an entry, **Add stop** to queue its location, or **Plan run** to append dungeon pickups and the entrance. Opening a dungeon selects it for preparation. Back or Next from a single tracked entry returns to your route. Use `/trail options` to adjust journal size, tracker visibility, compact mode, navigation, tooltips, zone hints and Smart priorities. Journal size is capped to fit the screen. `/trail` toggles only the tracker.
+
+Prefix the following commands with `/trail`. Reference searches open in the journal. Route, smart and queue control the tracker directly.
 
 - **route, here, 1–60, next, prev, sync** use the authored itinerary. Accepts, completed objectives and turn-ins advance from game state. Verify travel, use-item and manual stops yourself. A level jump begins at a chapter, so check the quest log beforehand.
 - **smart, log, find <name, ID or zone>, chain <ID>, sweep [zone or all]** show live recommendations, tracked quests, prerequisites and remaining records. Pin a quest to pause reranking. Use skip or restore followed by an ID to change a persistent exclusion.

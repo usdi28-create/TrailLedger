@@ -160,7 +160,7 @@ if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(20,a.broadcast) end
 local pins={}
 function a.mark(p)
  for _,pin in ipairs(pins) do pin:Hide() end
- if not p or not p.x or not WorldMapFrame or not WorldMapFrame.GetCanvas or WorldMapFrame:GetMapID()~=C_Map.GetBestMapForUnit("player") or p.zone~=a.zone() then return end
+ if a.db.noPins or not p or not p.x or not WorldMapFrame or not WorldMapFrame.GetCanvas or WorldMapFrame:GetMapID()~=C_Map.GetBestMapForUnit("player") or p.zone~=a.zone() then return end
  local canvas=WorldMapFrame:GetCanvas()
  if not canvas then return end
  local function place(i,x,y)

@@ -1,41 +1,34 @@
 local _, addon = ...
 local panel = CreateFrame("Frame","TrailLedgerPanel",UIParent)
-panel:SetSize(372,340)
+panel:SetSize(326,190)
 panel:SetClampedToScreen(true)
 panel:Hide()
-local db, steps, identity
+local db,steps
 local auto=true
-local quest = C_QuestLog
-local function stripe(layer,r,g,b,a)
-    local t=panel:CreateTexture(nil,layer)
-    t:SetColorTexture(r,g,b,a)
-    return t
-end
-stripe("BACKGROUND",.035,.065,.09,.96):SetAllPoints()
-local bar=stripe("ARTWORK",.27,.84,.72,1)
-bar:SetPoint("TOPLEFT")
-bar:SetHeight(3)
-local function label(font,r,g,b)
+local quest=C_QuestLog
+local ui=addon.ui
+local bg=panel:CreateTexture(nil,"BACKGROUND")
+bg:SetAllPoints()
+bg:SetColorTexture(.029,.057,.073,.95)
+ui.rect(panel,0,0,326,36,ui.sea,1,"BORDER")
+ui.compass(panel,19,18,12)
+ui.rect(panel,0,36,326,2,ui.sea,1,"BORDER")
+local bar=ui.rect(panel,0,36,326,2,ui.gold,1,"ARTWORK")
+local function label(font,x,y,width,lines,color)
     local line=panel:CreateFontString(nil,"OVERLAY",font)
-    line:SetWidth(338)
+    line:SetPoint("TOPLEFT",x,-y)
+    line:SetWidth(width)
+    line:SetMaxLines(lines)
     line:SetJustifyH("LEFT")
-    line:SetTextColor(r,g,b)
+    line:SetTextColor(unpack(color))
     return line
 end
-local header=label("GameFontNormal",.43,.92,.8)
-header:SetPoint("TOPLEFT",16,-15)
-local stats=label("GameFontHighlight",.8,.86,.91)
-stats:SetPoint("TOPLEFT",16,-38)
-local section=label("GameFontNormal",.95,.76,.44)
-section:SetPoint("TOPLEFT",16,-66)
-local title=label("GameFontNormalLarge",1,.95,.82)
-title:SetPoint("TOPLEFT",16,-88)
-local body=label("GameFontHighlight",.96,.97,1)
+local section=label("GameFontNormalSmall",39,12,248,1,ui.mint)
+local title=label("GameFontNormalLarge",15,51,296,2,{1,.93,.76})
+local body=label("GameFontHighlight",15,80,296,3,{.87,.91,.92})
 body:SetSpacing(3)
-local status=label("GameFontHighlight",.48,.92,.81)
-status:SetSpacing(3)
-local nav=label("GameFontNormal",.97,.8,.54)
-local place,placeArrow,lockButton
+local nav=label("GameFontNormal",15,130,296,1,ui.gold)
+local place,placeArrow
 panel:SetScript("OnHide",addon.hideNavigation)
 local function activeQuests()
     local entries={}
@@ -75,10 +68,7 @@ local function sync(level)
 end
 local mode,term="Route",""
 local pages,index,selected={},1,nil
-local current,action,compactButton,questButton,dropButton
-local tabs={}
-local preview=label("GameFontHighlight",.72,.8,.87)
-preview:SetMaxLines(2)
+local current
 local bagHint
 local function phase(step)
     if not step or not step.id then return end
@@ -97,25 +87,23 @@ end
 local function choose(view,query)
     mode,term,index,selected=view,query or "",1,nil
     if view=="Smart" or view=="Route" then db.follow=view=="Smart" end
-    if view=="Dungeons" and not query and db.lastDungeon and addon.dungeons[db.lastDungeon] then
-        index=db.lastDungeon
-    elseif view=="Dungeons" or view=="Activities" then
-        local level=UnitLevel("player")
-        for i,p in ipairs(view=="Dungeons" and addon.dungeons or addon.activities) do
-            if p.level<=level then index=i end
-            if query and p.title:lower():find(query,1,true) then index=i break end
-        end
-    end
+
 end
+local function list(view,q)
+    if view=="Route" then return steps end
+    if view=="Dungeons" then return addon.dungeons end
+    if view=="Activities" then return addon.activities end
+    if view=="Gear" or view=="Rewards" then return addon.gear(db,view=="Rewards") end
+    if view=="Loot" then return addon.loot(q) end
+    local entries=activeQuests()
+    return addon.pages(view,q,entries) or addon.questPages(view,entries,q)
+end
+local pinned
 local function build()
-    if mode=="Route" then
-        pages=steps
-        index=db.index
-    elseif mode=="Dungeons" then pages=addon.dungeons
-    elseif mode=="Activities" then pages=addon.activities
-    elseif mode=="Gear" or mode=="Rewards" then pages=addon.gear(db,mode=="Rewards")
-    elseif mode=="Loot" then pages=addon.loot(term)
-    else local entries=activeQuests() pages=addon.pages(mode,term,entries) or addon.questPages(mode,entries,term) end
+    if mode=="Tracked" and pinned then
+        pages={pinned.id and addon.byID[pinned.id] and addon.questCard(pinned.id) or pinned}
+    else pages=list(mode,term) end
+    if mode=="Route" then index=db.index end
     if selected then
         local found
         for i,page in ipairs(pages) do
@@ -136,11 +124,6 @@ local empty={
 }
 local function display()
     local row=pages[index]
-    if mode=="Dungeons" then db.lastDungeon=index end
-    local dungeonView=mode=="Dungeons" and not db.compact
-    questButton:SetShown(dungeonView)
-    dropButton:SetShown(dungeonView)
-    for _,b in ipairs(addon.dungeonButtons) do b:SetShown(dungeonView) end
     if mode=="Route" then current=addon.routeTarget(row)
     elseif row then current=addon.detail(row)
     else current={title="No results",body=empty[mode] or "No matches yet. Check your filter or wait for indexing.",note=addon.coverage} end
@@ -152,92 +135,28 @@ local function display()
     local level=current.level and current.level>0 and ("Lv "..current.level.."  •  ") or ""
     local heading=(current.act and current.act:upper()) or phase(current) or mode:upper()
     section:SetText(heading.."  •  "..level..(#pages>0 and count.." / "..#pages or "0"))
-    bar:SetWidth(372*count/math.max(1,#pages))
+    bar:SetWidth(math.max(1,326*count/math.max(1,#pages)))
     title:SetText(current.title)
-    body:SetText(current.body)
-    local note=current.note
-    action:SetText("My level")
-    if mode=="Route" then
-        if completed(current) then note="Turned in • Next to continue"
-        elseif current.id and quest.IsOnQuest(current.id) then note=objectives(current.id)
-        elseif current.id then note="Quest #"..current.id.." • Pick up or skip with Next"
-        else note="Manual stop • Next when ready" end
-        if current.id and not quest.IsOnQuest(current.id) and addon.byID[current.id] then note=addon.state(addon.byID[current.id]).." • "..note end
-        if current.act then note=current.act:upper().." • "..(current.chapter or "").."\n"..note end
-    elseif mode=="Activities" or mode=="Dungeons" then
-        local key=current.title
-        action:SetText(db.checked[key] and "Undo" or "Done")
-        note=db.checked[key] and "Checked off • saved for this character" or "Mark Done when finished"
-        if mode=="Dungeons" and db.compact then note=note.."\n/trail quests or /trail drops for this area" end
-    elseif mode=="Sweep" then
-        note=(note or "").."\n"..addon.sweep
-    elseif mode=="Smart" or mode=="Log" or mode=="Find" then
-        action:SetText(selected and "Unpin" or "Pin")
-        if mode=="Smart" and row then note=note.."\n"..addon.coverage end
-    elseif current.item then
-        local link=C_Item.GetItemInfo(current.item)
-        if link then
-            body:SetText((current.body or "").."\n"..addon.compare(current.item,addon.profile(db)))
-        elseif C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(current.item) end
-    end
-    if current.item then action:SetText(db.goals[current.item] and "Unwish" or "Wish") end
-    if current.flight then action:SetText("Learned") end
-    local nextText
-    if mode=="Smart" or mode=="Route" or mode=="Log" then
-        local upcoming=pages[index+1]
-        if upcoming then nextText="Next • "..upcoming.title end
-        if current.id and current.target and mode=="Route" then
-            note=current.target.." • "..(note or "")
-        end
-        local progress=addon.zoneProgress()
-        if progress then nextText=progress..(nextText and "\n"..nextText or "") end
-    elseif mode=="Gear" then
-        nextText=bagHint or ("Scoring • "..addon.profile(db))
-    end
-    if mode=="Smart" and not db.compact then
-        local tips=addon.opportunities(addon.zone())
-        if tips[1] then nextText=tips[1].."\n"..(nextText or "") end
-    end
-    if db.compact then nextText=nil end
-    if current.id and addon.byID[current.id] and mode=="Sweep" then note=addon.state(addon.byID[current.id]).." • "..note end
-    preview:SetText(nextText or "")
-    preview:SetShown(nextText~=nil)
-    status:SetText(note or "")
-    compactButton:SetText(db.compact and "Expand" or "Compact")
-    for _,b in ipairs(tabs) do b:SetShown(not db.compact) end
-    stats:SetShown(not db.compact)
-    section:ClearAllPoints()
-    section:SetPoint("TOPLEFT",16,db.compact and -41 or -66)
-    title:ClearAllPoints()
-    title:SetPoint("TOPLEFT",16,db.compact and -63 or -88)
-    local function below(line,previous)
-        line:ClearAllPoints()
-        line:SetPoint("TOPLEFT",previous,"TOPLEFT",0,-previous:GetStringHeight()-13)
-    end
-    below(body,title)
-    below(status,body)
-    below(nav,status)
+    local text=current.body or ""
+    if current.id and quest.IsOnQuest(current.id) then text=objectives(current.id) end
+    if mode=="Rewards" then text=current.body or "" end
+    body:SetText(text)
+    body:SetShown(not db.compact)
+    body:ClearAllPoints()
+    local y=51+title:GetStringHeight()+10
+    body:SetPoint("TOPLEFT",15,-y)
+    if not db.compact then y=y+body:GetStringHeight()+11 end
+    nav:ClearAllPoints()
+    nav:SetPoint("TOPLEFT",15,-y)
+    panel:SetHeight(y+67)
     location()
-    below(preview,nav)
-    local extra=nextText and preview:GetStringHeight()+13 or 0
-    if dungeonView then extra=extra+30 end
-    extra=extra+addon.sheet(panel,current)
-    panel:SetHeight((db.compact and 165 or 220)+extra+title:GetStringHeight()+body:GetStringHeight()+status:GetStringHeight()+nav:GetStringHeight())
 end
 local function render()
     if not db or not panel:IsShown() or InCombatLockdown() then return end
-    local money=GetMoney()
-    local free=0
-    for bag=0,4 do
-        local count,family=C_Container.GetContainerNumFreeSlots(bag)
-        if family==0 then free=free+count end
-    end
-    header:SetText(identity)
-    stats:SetText(string.format("Lv %d   •   %dg %02ds   •   %d bag slots free",UnitLevel("player"),math.floor(money/10000),math.floor(money/100)%100,free))
     build()
     display()
 end
-addon.rebuild=render
+addon.rebuild=function() render() addon.journalUpdate() end
 local function switch(view,query)
     choose(view,query)
     render()
@@ -255,60 +174,51 @@ local function move(delta)
     end
     display()
 end
-local function button(text,x,w,click,y)
-    local b=CreateFrame("Button",nil,panel,"UIPanelButtonTemplate")
-    b:SetSize(w,25)
-    b:SetPoint("BOTTOMLEFT",x,y or 12)
-    b:SetText(text)
-    b:SetScript("OnClick",click)
-    return b
-end
-button("Back",12,65,function() move(-1) end)
-button("Next",80,65,function() move(1) end)
-button("Guide",148,76,function() addon.menu(panel,switch) end)
-action=button("My level",227,86,function()
-    if mode=="Dungeons" or mode=="Activities" then
-        db.checked[current.title]=not db.checked[current.title]
-        if mode=="Dungeons" and db.checked[current.title] then db.runs[current.title]=(db.runs[current.title] or 0)+1 end
-        render()
-    elseif mode=="Smart" or mode=="Log" or mode=="Find" then
-        if selected then selected=nil else selected=pages[index] and pages[index].id end
-        render()
-    elseif current and current.item then
-        db.goals[current.item]=not db.goals[current.item] or nil
-        render()
-    elseif current and current.flight then db.flights[current.flight]=true render()
-    else
-        sync(UnitLevel("player"))
-        switch("Route")
-    end
-end)
-button("X",316,43,function() db.hidden=true panel:Hide() end)
-for _,tab in ipairs({{"Route",12,58},{"Smart",73,60},{"Dungeons",136,86},{"Gear",225,50},{"Activities",278,81}}) do
-    local view=tab[1]
-    tabs[#tabs+1]=button(view,tab[2],tab[3],function() switch(view) end,42)
-end
-questButton=button("Prepare",12,84,function() switch("prep") end,72)
-dropButton=button("Drops",101,80,function() switch("drops") end,72)
-local bosses=button("Bosses",186,82,function() switch("bosses") end,72)
-local quests=button("Quests",273,86,function() switch("quests") end,72)
-addon.dungeonButtons={bosses,quests}
 local function lock(value)
     db.locked=value
-    lockButton:SetText(value and "Unlock" or "Lock")
     addon.arrow:EnableMouse(not value)
 end
-lockButton=button("Lock",0,68,function() lock(not db.locked) end)
-lockButton:ClearAllPoints()
-lockButton:SetPoint("TOPRIGHT",-10,-7)
-compactButton=button("Compact",0,81,function()
-    db.compact=not db.compact
+local function visible(show)
+    db.hidden=not show
+    panel:SetShown(show)
+end
+local function track(view,row,p)
+    if not row then return end
+    visible(true)
+    if view=="Route" then
+        choose("Route")
+        for i,r in ipairs(steps) do if r==row then db.index=i break end end
+        auto=true
+    elseif view=="Smart" or view=="Log" then
+        choose(view)
+        selected=row.id
+    elseif view=="queue" then
+        choose("queue")
+        for i,r in ipairs(db.queue) do if row==r then index=i break end end
+    else
+        pinned=p
+        choose("Tracked")
+    end
     render()
-end)
-compactButton:ClearAllPoints()
-compactButton:SetPoint("TOPRIGHT",-81,-7)
-header:SetWidth(193)
-header:SetMaxLines(1)
+end
+addon.bindJournal({list=list,refresh=render,lock=lock,visible=visible,track=track,
+    reset=function() place(true) placeArrow(true) end})
+local function journal()
+    if TrailLedgerJournal:IsShown() then TrailLedgerJournal:Hide() return end
+    if mode=="Tracked" and current and current.id then addon.openJournal("Find",tostring(current.id))
+    elseif mode=="Tracked" or mode=="Rewards" then addon.openJournal("Route")
+    else addon.openJournal(mode,term,pages[index]) end
+end
+local function control(x,w,name,click)
+    local b=ui.button(panel,0,0,w,26,name,click)
+    b:ClearAllPoints()
+    b:SetPoint("BOTTOMLEFT",x,10)
+    return b
+end
+control(12,75,"Back",function() if mode=="Tracked" then switch("Route") else move(-1) end end)
+control(94,138,"Journal",journal):paint(true)
+control(239,75,"Next",function() if mode=="Tracked" then switch("Route") else move(1) end end)
+ui.button(panel,292,5,27,25,"X",function() visible(false) end)
 addon.getView=function() return mode,pages,index end
 local elapsed,replan=0,0
 panel:SetScript("OnUpdate",function(_,dt)
@@ -330,7 +240,7 @@ local function login()
     local name,token=UnitRace("player")
     local className,class=UnitClass("player")
     local sky=string.find(string.lower(name.." "..token),"skyborne",1,true) or GetZoneText()=="Zephras Isle"
-    identity=name.." "..className
+
 
     TrailLedgerDB=TrailLedgerDB or {}
     db=TrailLedgerDB
@@ -378,12 +288,15 @@ panel:SetScript("OnEvent",function(_,event,id)
     if event=="PLAYER_LEVEL_UP" and db and db.spec then addon.spec(db,db.spec:lower()) end
     if event=="BAG_UPDATE_DELAYED" then bagDirty=true end
     if event=="GET_ITEM_INFO_RECEIVED" then
+        addon.journalUpdate(id)
         if mode~="Gear" and mode~="Rewards" and (not current or current.item~=id) then return end
     end
     if not db then return end
     if event=="QUEST_ACCEPTED" and mode=="Smart" and not selected and current and current.id then
         if quest.IsOnQuest(current.id) then selected=current.id end
     end
+    if event=="QUEST_TURNED_IN" and prior and prior[1]=="Tracked" and pinned and pinned.id==id then prior={db.follow and "Smart" or "Route","",1,nil} end
+    if event=="QUEST_TURNED_IN" and mode=="Tracked" and pinned and pinned.id==id then choose(db.follow and "Smart" or "Route") end
     if event=="QUEST_COMPLETE" and GetNumQuestChoices and GetQuestItemLink and GetNumQuestRewards then
         if mode~="Rewards" then prior={mode,term,index,selected} end
         choose("Rewards")
@@ -399,6 +312,7 @@ panel:SetScript("OnEvent",function(_,event,id)
         db.index=math.min(#steps,db.index+1)
         auto=true
     end
+    if event=="QUEST_TURNED_IN" or event=="QUEST_ACCEPTED" or event=="PLAYER_EQUIPMENT_CHANGED" or event=="ZONE_CHANGED_NEW_AREA" then addon.journalUpdate() end
     if not pending then
         pending=true
         C_Timer.After(.15,refresh)
@@ -413,7 +327,13 @@ SlashCmdList.TRAILLEDGER=function(msg)
     msg=msg:lower():match("^%s*(.-)%s*$")
     local cmd,query=msg:match("^(%S+)%s*(.-)$")
     local views={sweep="Sweep",smart="Smart",log="Log",route="Route",gear="Gear",dungeons="Dungeons",activities="Activities",find="Find",loot="Loot"}
+    local reference=views[cmd] or (addon.views[cmd] and cmd)
+    if reference and reference~="Route" and reference~="Smart" and reference~="queue" and reference~="plan" and not (cmd=="group" and query~="") and not (cmd=="wish" and query~="") then
+        addon.openJournal(reference,query)
+        return
+    end
     if msg=="help" then
+        print("/trail journal • /trail options • /trail toggles the tracker")
         print("/trail recipes <name> • /trail chain <quest ID> • /trail plan • /trail diagram")
         print("/trail menu • mode balanced|speed|equipment|dungeon|completionist|economic|exploration|custom")
         print("/trail weights <xp gear chains group gold exploration proximity> • /trail skip or restore <quest id>")
@@ -436,7 +356,8 @@ SlashCmdList.TRAILLEDGER=function(msg)
     elseif msg=="plan" then
         for _,p in ipairs(addon.pages("plan","",{})) do table.insert(db.queue,p) end
         choose("queue")
-    elseif msg=="menu" then db.hidden=false panel:Show() render() addon.menu(panel,switch) return
+    elseif msg=="menu" or msg=="journal" then journal() return
+    elseif msg=="options" then addon.openJournal("options") return
     elseif cmd=="mode" then
         if addon.styles[query] then db.style=query choose("Smart") else print("Style: "..db.style) end
     elseif cmd=="weights" then
@@ -453,18 +374,18 @@ SlashCmdList.TRAILLEDGER=function(msg)
         if id then db.skips[id]=cmd=="skip" or nil auto=true skipFinished() selected=nil end
     elseif cmd=="spec" then
         if not addon.spec(db,query) then print("Use /trail class to see specializations.") end
-        choose("Gear")
+        addon.openJournal("Gear") return
     elseif cmd=="budget" then
         local n=tonumber(query)
         if n and n>=0 and n<=1000000 then db.budget=math.floor(n) end
-        choose("economy")
+        addon.openJournal("economy") return
     elseif cmd=="group" then
         if query=="on" then db.share=true addon.broadcast() elseif query=="off" then db.share=false end
-        choose("group")
+        addon.openJournal("group") return
     elseif cmd=="wish" then
         local id=tonumber(query)
         if id and id>0 and id<10000000 then db.goals[id]=not db.goals[id] or nil end
-        choose("wish")
+        addon.openJournal("wish") return
     elseif msg=="add" then
         if current and current.zone and current.x and current.y then
             table.insert(db.queue,{title=current.title,body=current.body,zone=current.zone,x=current.x,y=current.y})
@@ -474,7 +395,7 @@ SlashCmdList.TRAILLEDGER=function(msg)
     elseif msg=="learned" and current and current.flight then db.flights[current.flight]=true
     elseif msg=="run" then
         local d=addon.dungeons[db.lastDungeon or 1]
-        db.runs[d.title]=(db.runs[d.title] or 0)+1 db.checked[d.title]=true choose("ledger")
+        db.runs[d.title]=(db.runs[d.title] or 0)+1 db.checked[d.title]=true addon.openJournal("ledger") return
     elseif cmd and addon.views[cmd] then choose(cmd,query)
     elseif msg=="compact" then db.compact=not db.compact
     elseif msg=="hints" then db.noHints=not db.noHints
@@ -482,6 +403,7 @@ SlashCmdList.TRAILLEDGER=function(msg)
         db.noTips=not db.noTips
         print("Trail Ledger gear tips "..(db.noTips and "off" or "on"))
     elseif msg=="next" or msg=="prev" then
+        if mode=="Tracked" then switch("Route") return end
         db.hidden=false
         panel:Show()
         render()
@@ -501,7 +423,7 @@ SlashCmdList.TRAILLEDGER=function(msg)
     elseif views[cmd] then choose(views[cmd],query~="" and query or nil)
     elseif cmd=="profile" then
         print("Trail Ledger profile: "..addon.profile(db,query))
-        choose("Gear")
+        addon.openJournal("Gear") return
     elseif msg=="here" then choose("Route") sync(UnitLevel("player"))
     elseif tonumber(msg) then choose("Route") sync(math.max(1,math.min(60,tonumber(msg)))) end
     db.hidden=false

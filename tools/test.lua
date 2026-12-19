@@ -10,7 +10,8 @@ local function frame(_,name)
  function f:GetStringHeight()return 13 end
  function f:GetHeight()return 900 end
  function f:GetWidth()return 1400 end
- function f:SetText(s)assert(s==nil or type(s)=="string" or type(s)=="number")end
+ function f:GetText()return self.text end
+ function f:SetText(s)self.text=s assert(s==nil or type(s)=="string" or type(s)=="number")end
  f.CreateLine=frame f.CreateTexture=frame f.CreateFontString=frame
  setmetatable(f,{__index=function(_,key) if key:match("^[A-Z]") then return noop end end})
  if name then _G[name]=f end
@@ -63,9 +64,10 @@ local function test(v)
  io.write(v.." ") io.flush()
  cmd(v) panel.scripts.OnUpdate(panel,.15)
  local m,pages,i=a.getView()
+ if TrailLedgerJournal:IsShown() then m,pages,i=a.journalState() end
  assert(a.current.title)
  for j,p in ipairs(pages)do assert(type(p.title)=="string" and (type(p.body)=="string" or p.starts),v..j.." "..tostring(p.title)) end
- if #pages>1 then cmd("next") cmd("prev") end
+ if #pages>1 and not TrailLedgerJournal:IsShown() then cmd("next") cmd("prev") end
 end
 for _,v in ipairs({"route","smart","log","gear","dungeons wailing","prep","quests","bosses","drops","activities","sweep","find 1486","loot","group","flights","queue","caves","economy","leave","near","ledger","diagram","plan","chain 1486","recipes","prof","shopping","gather","pets","rare","abilities","trainers","class","bis","attune","upgrades","hunt 6469","wish 6469","resume","menu","weights 1 2 3 4 5 6 7","mode balanced"})do test(v)end
 print()
@@ -104,7 +106,31 @@ if class=="HUNTER" then
   local found=false
   for _,p in ipairs(a.dungeon(a.dungeons[5],"drops")) do if p.item==6469 then found=true end end
   assert(found)
-  cmd("find 1486") assert(a.current.id==1486 and a.current.zone=="The Barrens")
+  cmd("route")
+  local original=a.current
+  cmd("find 1486")
+  local _,_,_,q=a.journalState()
+  assert(q.id==1486 and q.zone=="The Barrens" and a.current==original)
+  local function click(text,last)
+   for k=1,#frames do local f=frames[last and (#frames-k+1) or k]
+    if f.caption and f.caption.text==text and f.scripts.OnClick and f.shown then f.scripts.OnClick(f) return end
+   end
+   error("No control "..text)
+  end
+  click("Track")
+  assert(a.current.id==1486 and not TrailLedgerJournal:IsShown())
+  cmd("options")
+  click("Compact tracker     OFF")
+  assert(saved.compact and a.current.id==1486)
+  click("Compact tracker     ON")
+  click("Equipment",true) assert(a.journalState()=="Gear")
+  click("Dungeons") assert(a.journalState()=="Dungeons")
+  click("Bosses") assert(a.journalState()=="bosses")
+  click("Journey") assert(a.journalState()=="Route")
+  assert(a.current.id==1486)
+  cmd("journal")
+  assert(not TrailLedgerJournal:IsShown())
+  cmd("route")
  end
 end
 cmd("clear") cmd("dungeons wailing") cmd("plan") assert(#saved.queue>=1)

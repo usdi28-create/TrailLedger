@@ -4,12 +4,22 @@ guide:SetSize(112,100)
 guide:Hide()
 local back = guide:CreateTexture(nil,"BACKGROUND")
 back:SetAllPoints()
-back:SetColorTexture(.02,.05,.07,.72)
+back:SetColorTexture(.026,.055,.071,.87)
+for i=0,31 do
+    local t=i*math.pi/16
+    local len=i%8==0 and 7 or (i%4==0 and 5 or 2)
+    local tick=guide:CreateLine(nil,"BORDER")
+    tick:SetStartPoint("CENTER",guide,36*math.sin(t),10+36*math.cos(t))
+    tick:SetEndPoint("CENTER",guide,(36-len)*math.sin(t),10+(36-len)*math.cos(t))
+    tick:SetThickness(i%8==0 and 3 or 1.5)
+    tick:SetColorTexture(.95,.75,.43,i%4==0 and 1 or .55)
+end
 local range = guide:CreateFontString(nil,"OVERLAY","GameFontNormal")
-range:SetPoint("BOTTOM",0,10)
+range:SetPoint("BOTTOM",0,6)
+range:SetTextColor(.98,.82,.55)
 local function stroke(parent,width)
     local line=parent:CreateLine(nil,"OVERLAY")
-    line:SetColorTexture(.26,1,.8,1)
+    line:SetColorTexture(.36,.93,.78,1)
     line:SetThickness(width)
     return line
 end

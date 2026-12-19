@@ -308,34 +308,7 @@ local tabs={
  {"Prepare","prep"},{"Quests","quests"},{"Bosses","bosses"},{"Drops","drops"}}
 a.views={hunt=true,recipes=true,diagram=true,chain=true,plan=true}
 for _,t in ipairs(tabs) do a.views[t[2]]=true end
-local menu,sheet
-function a.menu(panel,switch)
- if menu then menu:SetShown(not menu:IsShown()) return end
- menu=CreateFrame("Frame",nil,panel)
- menu:SetSize(372,363)
- menu:SetPoint("CENTER",panel,"CENTER")
- menu:SetFrameStrata("DIALOG")
- menu:SetClampedToScreen(true)
- menu:EnableMouse(true)
- local bg=menu:CreateTexture(nil,"BACKGROUND")
- bg:SetAllPoints() bg:SetColorTexture(.025,.055,.075,.99)
- local function button(name,i,y,click)
-  local b=CreateFrame("Button",nil,menu,"UIPanelButtonTemplate")
-  b:SetPoint("TOPLEFT",7+(i%4)*90,-y)
-  b:SetSize(88,26) b:SetText(name)
-  b:SetScript("OnClick",function() menu:Hide() click() end)
- end
- for i,t in ipairs(tabs) do button(t[1],i-1,9+math.floor((i-1)/4)*29,function() switch(t[2]) end) end
- local text=menu:CreateFontString(nil,"OVERLAY","GameFontNormal")
- text:SetPoint("TOP",0,-222) text:SetText("Smart guide priorities")
- for i,v in ipairs({"Balanced","Speed","Equipment","Dungeon","Economic","Exploration","Completionist","Custom"}) do
-  button(v,i-1,245+math.floor((i-1)/4)*29,function() a.db.style=v:lower() switch("Smart") end)
- end
- button("Close",3,320,function() end)
- button("Help",0,320,function() SlashCmdList.TRAILLEDGER("help") end)
- button("Add stop",1,320,function() SlashCmdList.TRAILLEDGER("add") end)
- button("Skip quest",2,320,function() SlashCmdList.TRAILLEDGER("skip") end)
-end
+local sheet
 function a.sheet(panel,p)
  if sheet then sheet:Hide() end
  if a.board then a.board:Hide() end

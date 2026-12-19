@@ -7,7 +7,7 @@ import shutil
 files=[Path("Install-TrailLedger.sh"),Path("TrailLedger.sha256")]
 for root in ("TrailLedger","tools"):
  files.extend(sorted(p for p in Path(root).rglob("*") if p.is_file() and "__pycache__" not in p.parts))
-name=Path("TrailLedger-3.0.0-alpha1.zip")
+name=Path("TrailLedger-3.0.0-alpha2.zip")
 with ZipFile(name,"w",ZIP_DEFLATED) as archive:
  for p in files:archive.write(p)
 with tempfile.TemporaryDirectory() as temp, ZipFile(name) as archive:

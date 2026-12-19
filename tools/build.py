@@ -67,7 +67,7 @@ for fn in 'route_horde route_alliance classquests attunements prof_crafting prof
 (t/'TrailLedger.toc').write_text('''## Interface: 16001
 ## Title: Trail Ledger
 ## Notes: Standalone Forever progression guide. /trail help
-## Version: 3.0.0-alpha1
+## Version: 3.0.0-alpha2
 ## SavedVariablesPerCharacter: TrailLedgerDB
 Store.lua
 '''+ '\n'.join(files)+'''
@@ -79,5 +79,6 @@ Journey.lua
 Adventure.lua
 Travel.lua
 Navigation.lua
+Journal.lua
 Panel.lua
 ''')
