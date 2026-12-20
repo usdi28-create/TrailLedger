@@ -351,6 +351,7 @@ function addon.command(msg)
         return
     end
     if msg=="help" then
+        print("/trail terrain enables minimap routing • /trail direct uses straight lines • /trail line toggles the overlay")
         print("/trailledger options • /trailledger safe disables shared features and hides the tracker")
         print("/trail journal • /trail options • /trail toggles the tracker")
         print("/trail recipes <name> • /trail chain <quest ID> • /trail plan • /trail diagram")
@@ -450,6 +451,8 @@ function addon.command(msg)
     elseif msg=="lock" then lock(true)
     elseif msg=="unlock" then lock(false)
     elseif msg=="arrow" then db.noArrow=not db.noArrow
+    elseif msg=="terrain" then db.directOnly,db.noLine=false,false
+    elseif msg=="direct" then db.directOnly=true addon.cancelRoute()
     elseif msg=="line" then db.noLine=not db.noLine
     elseif views[cmd] then choose(views[cmd],query~="" and query or nil)
     elseif cmd=="profile" then

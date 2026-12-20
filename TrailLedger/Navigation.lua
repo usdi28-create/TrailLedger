@@ -68,42 +68,72 @@ function addon.movable(frame,db,key,defaultY)
     return restore
 end
 
-local ray,tip
+local lines,tip={},nil
 local function hideMap()
-    if ray then
-        ray:Hide()
-        tip:Hide()
-    end
+    for _,line in ipairs(lines) do line:Hide() end
+    if tip then tip:Hide() end
 end
 function addon.hideNavigation()
+    addon.cancelRoute()
     guide:Hide()
     hideMap()
     addon.mark(nil)
 end
 
-local function drawMap(east,north,yards,facing)
-    if not Minimap or not Minimap:IsVisible() then return hideMap() end
-    if C_CVar.GetCVarBool("rotateMinimap") then
-        if not facing then return hideMap() end
-        local c,s=math.cos(facing),math.sin(facing)
-        east,north=east*c+north*s,north*c-east*s
+-- Draw only the portion from the player to the first exit from the minimap.
+-- Reuse our own regions and never change minimap scripts, children or zoom.
+local function drawMap(east,north,yards,facing,route)
+    hideMap()
+    if not Minimap or not Minimap:IsVisible() then return end
+    local rotate=C_CVar and C_CVar.GetCVarBool and C_CVar.GetCVarBool("rotateMinimap")
+    if C_Minimap and C_Minimap.IsRotateMinimapIgnored and C_Minimap.IsRotateMinimapIgnored() then rotate=false end
+    if rotate and not facing then return end
+    local c,s=math.cos(rotate and facing or 0),math.sin(rotate and facing or 0)
+    local radius=math.min(Minimap:GetWidth(),Minimap:GetHeight())*.5
+    local view=C_Minimap and C_Minimap.GetViewRadius and C_Minimap.GetViewRadius()
+    if radius<=8 or (issecretvalue and issecretvalue(view)) then return end
+    local limit=radius-5
+    local scaled=type(view)=="number" and view>0
+    local scale=scaled and radius/view or limit/yards
+    local x,y,count=0,0,0
+    local function extend(e,n)
+        local u,v=(e*c+n*s)*scale,(n*c-e*s)*scale
+        local dx,dy=u-x,v-y
+        local d=dx*dx+dy*dy
+        if d<.01 then return true end
+        local outside=u*u+v*v>limit*limit
+        if outside then
+            local dot=x*dx+y*dy
+            local t=(math.sqrt(math.max(0,dot*dot+d*(limit*limit-x*x-y*y)))-dot)/d
+            u,v=x+t*dx,y+t*dy
+        end
+        count=count+1
+        local line=lines[count]
+        if not line then line=stroke(Minimap,3) lines[count]=line end
+        segment(line,Minimap,x,y,u,v)
+        line:Show()
+        x,y=u,v
+        return not outside and count<48
     end
-    if not ray then
-        ray=stroke(Minimap,3)
+    if route and scaled then
+        local pos=route.pos
+        if extend(pos.y-route.rejoin.y,route.rejoin.x-pos.x) then
+            for i=route.nextIndex,#route.points do
+                local p=route.points[i]
+                if not extend(pos.y-p.y,p.x-pos.x) then break end
+            end
+        end
+    else
+        extend(east*yards,north*yards)
+    end
+    if count==0 then return end
+    if not tip then
         tip=Minimap:CreateTexture(nil,"OVERLAY")
         tip:SetSize(6,6)
         addon.paint(tip,addon.colors.ochre)
     end
-    local radius=math.min(Minimap:GetWidth(),Minimap:GetHeight())*.5
-    local view=C_Minimap and C_Minimap.GetViewRadius and C_Minimap.GetViewRadius()
-    local length=radius-6
-    if view and view>0 then length=math.min(length,radius*yards/view) end
-    if length<5 then return hideMap() end
-    local x,y=east*length,north*length
-    segment(ray,Minimap,0,0,x,y)
     tip:ClearAllPoints()
     tip:SetPoint("CENTER",Minimap,"CENTER",x,y)
-    ray:Show()
     tip:Show()
 end
 
@@ -191,11 +221,27 @@ function addon.navigate(step,db,label)
         end
         return
     end
-    label:SetText(text..string.format("  •  %.0f yd",yards))
+    local route,status
+    if not db.directOnly and not (db.noLine and db.noArrow) and not (IsInInstance and IsInInstance()) then
+        route,status=addon.walkRoute(map,px,py,x/100,y/100)
+    else
+        addon.cancelRoute()
+    end
+    if status=="Planning" then
+        hideMap()
+        guide:Hide()
+        label:SetText("Planning  •  "..text)
+        return
+    end
+    if route then
+        east,north,yards=route.east,route.north,route.yards
+    else
+        east,north=east/yards,north/yards
+    end
+    label:SetText(string.format("%s %.0f yd  •  %s",status or "Direct",yards,text))
     local facing=GetPlayerFacing()
     if issecretvalue and issecretvalue(facing) then facing=nil end
-    east,north=east/yards,north/yards
-    if db.noLine then hideMap() else drawMap(east,north,yards,facing) end
+    if db.noLine then hideMap() else drawMap(east,north,yards,facing,route) end
     if db.noArrow then guide:Hide() else drawArrow(east,north,yards,facing) end
 end
 addon.arrow=guide

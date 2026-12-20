@@ -280,7 +280,8 @@ for i,size in ipairs({.9,1,1.1,1.2}) do
  b.refresh=function() b:paint((a.db.journalScale or 1)==size) end
  settings[#settings+1]=b
 end
-label(options,36,445,870,"GameFontHighlight",muted):SetText("Custom uses your /trail weights values. Choose Smart under Journey to preview suggestions.\nSettings are saved for this character. Drag the journal header to reposition the window.")
+toggle("Terrain routing","directOnly",true,640,395,a.cancelRoute)
+label(options,36,445,870,"GameFontHighlight",muted):SetText("Custom uses your /trail weights values. Choose Smart under Journey to preview suggestions.\nEnable Minimap line for walking routes. Direct means terrain guidance is unavailable or off.")
 local native={Find=true,Sweep=true,Loot=true,hunt=true,chain=true,recipes=true,prof=true,shopping=true,gather=true,upgrades=true}
 loadView=function(v,q,focus)
  view,query=v,q or ""

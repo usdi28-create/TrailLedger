@@ -1,4 +1,4 @@
-# Trail Ledger 3.0.0-alpha4
+# Trail Ledger 3.0.0-alpha5
 
 Personal English-language WoW Forever build for interface 16001. No required addons. Data is included. Auctionator, if present, can supply cached prices. This is an offline-tested alpha. A real-client test is still needed.
 
@@ -6,7 +6,21 @@ Personal English-language WoW Forever build for interface 16001. No required add
 
 Close the game before replacing the addon. Run the included installer from the extracted folder with `bash Install-TrailLedger.sh` on the original Linux machine, or copy only TrailLedger into the Forever Interface/AddOns folder after backing up the old folder. Start the game, enable Trail Ledger and type `/trail menu`. Check `/trail help` for indexing status. Upgrading from Alpha 1 retains your route position. Older beta saves restart at your level. Per-character settings, positions and checkmarks are retained. Back up character SavedVariables separately before switching versions. To roll back, close the game and replace the new folder with the old one from Interface/TrailLedger-backups.
 
-## Compatibility in Alpha 4
+## Terrain navigation in Alpha 5
+
+Use `/trailledger terrain` outside combat to show the tracker and enable the turquoise minimap route. In **Options**, **Terrain routing** controls how directions are calculated and **Minimap line** controls drawing. The compass uses the same directions. The minimap overlay stays off until enabled. `/trailledger direct` switches to straight lines and `/trailledger line` toggles visibility.
+
+Trail Ledger plans a walking path to the current target or the next travel connection. It splits searches across frames, penalizes deep water, rejects long continuous swims and replans when you stray over 32 yards. Distance is for the current leg. The ochre dot marks the visible end of the route. Without minimap zoom data, the line points toward the next turn.
+
+- **Planning** means a new route is being calculated.
+- **Terrain** and **Swim** indicate a grid route and a route including deep water, respectively. **Estimated** indicates uncertain endpoint access.
+- **Direct** indicates straight-line guidance. This applies in instances, on unsupported maps such as Zephras Isle, when terrain mode is off, or when a search fails. A direct line can cross obstacles.
+
+Coverage is outdoor Kalimdor and Eastern Kingdoms. The grid uses cells about 17 yards wide. It cannot reliably distinguish floors, doors, caves, narrow bridges, moving objects or enemies. Check actual conditions in game. Road preferences and hostile-area avoidance are not included.
+
+The standalone terrain solver and grids in `Terrain/RouteTerrain*.lua` come from the MapWise adaptations of Lodestar (MIT, see `Credits/LICENSE-Lodestar.txt`). Neither addon needs to be installed. Keep those files when rebuilding the separate quest and item datasets.
+
+## Addon compatibility
 
 Open **Options** with `/trailledger options` outside combat. If another addon already uses `/trail`, use `/trailledger` for every command below. The journal, tracker and compass use a warm cedar and clay palette with sand text, turquoise highlights and ochre markers.
 
