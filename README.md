@@ -2,9 +2,13 @@
 
 Personal English-language WoW Forever build for interface 16001. No required addons. Data is included. Auctionator, if present, can supply cached prices. This is an offline-tested alpha. A real-client test is still needed.
 
-## First run
+## Installation
 
-Close the game before replacing the addon. Run the included installer from the extracted folder with `bash Install-TrailLedger.sh` on the original Linux machine, or copy only TrailLedger into the Forever Interface/AddOns folder after backing up the old folder. Start the game, enable Trail Ledger and type `/trail menu`. Check `/trail help` for indexing status. Upgrading from Alpha 1 retains your route position. Older beta saves restart at your level. Per-character settings, positions and checkmarks are retained. Back up character SavedVariables separately before switching versions. To roll back, close the game and replace the new folder with the old one from Interface/TrailLedger-backups.
+1. Close WoW Forever and [download TrailLedger-3.0.0-alpha5.zip](https://github.com/usdi28-create/TrailLedger/raw/main/TrailLedger-3.0.0-alpha5.zip).
+2. Extract the ZIP directly into `_forever_/Interface/AddOns/`. If prompted, merge the existing TrailLedger folder and replace its files. Turn off any option to create an extra folder named after the ZIP.
+3. Start the game, enable Trail Ledger and type `/trailledger options`.
+
+The file should be at `_forever_/Interface/AddOns/TrailLedger/TrailLedger.toc`. No installer is required. GitHub’s **Code → Download ZIP** contains the whole development project, so use the addon download above.
 
 ## Terrain navigation in Alpha 5
 

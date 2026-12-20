@@ -1,27 +1,34 @@
+"""Build and test an archive that extracts directly into Interface/AddOns."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import subprocess
 import tempfile
-import os
-import shutil
-files=[Path("Install-TrailLedger.sh"),Path("TrailLedger.sha256")]
-for root in ("TrailLedger","tools"):
- files.extend(sorted(p for p in Path(root).rglob("*") if p.is_file() and "__pycache__" not in p.parts))
-name=Path("TrailLedger-3.0.0-alpha5.zip")
-with ZipFile(name,"w",ZIP_DEFLATED) as archive:
- for p in files:archive.write(p)
-with tempfile.TemporaryDirectory() as temp, ZipFile(name) as archive:
- assert archive.testzip() is None
- assert all(archive.read(str(f))==f.read_bytes() for f in files)
- archive.extractall(temp)
- root=Path(temp)
- base=root/"Interface/AddOns"
- base.mkdir(parents=True)
- old=Path(os.environ["A"])/"TrailLedger"
- shutil.copytree(old,base/"TrailLedger")
- for _ in range(2):subprocess.run(["bash","Install-TrailLedger.sh",str(base)],cwd=root,check=True)
- backup=next((root/"Interface/TrailLedger-backups").glob("*/TrailLedger"))
- subprocess.run(["diff","-qr",old,backup],check=True)
- subprocess.run(["diff","-qr","TrailLedger",base/"TrailLedger"],check=True)
- subprocess.run(["lua5.1","tools/test.lua","Horde","HUNTER","Skyborne","18","deep"],cwd=root,check=True)
-print(name,len(files),name.stat().st_size)
+
+project = Path(__file__).resolve().parents[1]
+addon = project / "TrailLedger"
+toc = addon / "TrailLedger.toc"
+version = next(line.split(":", 1)[1].strip() for line in toc.read_text().splitlines()
+               if line.startswith("## Version:"))
+name = project / f"TrailLedger-{version}.zip"
+files = sorted(p for p in addon.rglob("*") if p.is_file()
+               and not any(s.startswith(".") or s == "__pycache__"
+                           for s in p.relative_to(addon).parts))
+
+with tempfile.TemporaryDirectory(dir=project) as temp:
+    candidate = Path(temp) / name.name
+    with ZipFile(candidate, "w", ZIP_DEFLATED) as archive:
+        for path in files:
+            archive.write(path, path.relative_to(project).as_posix())
+
+    base = Path(temp) / "Interface" / "AddOns"
+    with ZipFile(candidate) as archive:
+        assert archive.testzip() is None
+        assert "TrailLedger/TrailLedger.toc" in archive.namelist()
+        assert all(n.startswith("TrailLedger/") for n in archive.namelist())
+        archive.extractall(base)
+    assert list(base.iterdir()) == [base / "TrailLedger"]
+    subprocess.run(["diff", "-qr", addon, base / "TrailLedger"], check=True)
+    for script, args in [("terrain.lua", []), ("test.lua", ["Horde", "HUNTER", "Skyborne", "18", "deep"])]:
+        subprocess.run(["lua5.1", project / "tools" / script, *args], cwd=base, check=True)
+    candidate.replace(name)
+print(name.name, len(files), name.stat().st_size)
