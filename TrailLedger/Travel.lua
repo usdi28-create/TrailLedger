@@ -69,9 +69,12 @@ local function taxi()
   end
  end
 end
-if hooksecurefunc and TakeTaxiNode then
- hooksecurefunc("TakeTaxiNode",function(i)
-  if not a.db or not a.origin then return end
+local hooked=false
+local function configureFlight()
+ if not a.db.flightTimer then a.arrival=nil return end
+ if hooked or not hooksecurefunc or not TakeTaxiNode or not TaxiNodeName then return end
+ hooked=pcall(hooksecurefunc,"TakeTaxiNode",function(i)
+  if not a.db.flightTimer or not a.origin then return end
   local id=a.FLIGHT_NODES[TaxiNodeName(i)]
   local dist=(a.FLIGHT_PATHS[a.origin] or {})[id]
   if dist then
@@ -137,12 +140,8 @@ function a.partyPages()
  return out
 end
 local f=CreateFrame("Frame")
-for _,event in ipairs({"PLAYER_LOGIN","TAXIMAP_OPENED","CHAT_MSG_ADDON","GROUP_ROSTER_UPDATE","ENCOUNTER_END","SKILL_LINES_CHANGED","PLAYER_CONTROL_GAINED"}) do pcall(f.RegisterEvent,f,event) end
+for _,event in ipairs({"TAXIMAP_OPENED","ENCOUNTER_END","SKILL_LINES_CHANGED","PLAYER_CONTROL_GAINED"}) do pcall(f.RegisterEvent,f,event) end
 f:SetScript("OnEvent",function(_,event,x,y,z,w,result)
- if event=="PLAYER_LOGIN" then
-  if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(prefix) end
-  return
- end
  if not a.db then return end
  if event=="TAXIMAP_OPENED" then taxi()
  elseif event=="PLAYER_CONTROL_GAINED" then a.arrival=nil
@@ -155,18 +154,36 @@ f:SetScript("OnEvent",function(_,event,x,y,z,w,result)
   if lvl then peers[w]={missing=missing,goals=goals,at=GetTime(),level=lvl,step=step,quest=tonumber(id),d=tonumber(d),ids=ids} end
  end
 end)
-if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(20,a.broadcast) end
+local ticker,registered
+function a.configureTravel()
+ configureFlight()
+ if not a.db.share then
+  if ticker then ticker:Cancel() ticker=nil end
+  f:UnregisterEvent("CHAT_MSG_ADDON")
+  f:UnregisterEvent("GROUP_ROSTER_UPDATE")
+  peers={}
+  return
+ end
+ if not C_ChatInfo or not C_ChatInfo.SendAddonMessage then a.db.share=false return end
+ if not registered and C_ChatInfo.RegisterAddonMessagePrefix then
+  registered=C_ChatInfo.RegisterAddonMessagePrefix(prefix)
+  if registered==false then a.db.share=false return end
+ end
+ f:RegisterEvent("CHAT_MSG_ADDON")
+ f:RegisterEvent("GROUP_ROSTER_UPDATE")
+ if not ticker and C_Timer and C_Timer.NewTicker then ticker=C_Timer.NewTicker(20,a.broadcast) end
+end
 
 local pins={}
 function a.mark(p)
  for _,pin in ipairs(pins) do pin:Hide() end
- if a.db.noPins or not p or not p.x or not WorldMapFrame or not WorldMapFrame.GetCanvas or WorldMapFrame:GetMapID()~=C_Map.GetBestMapForUnit("player") or p.zone~=a.zone() then return end
+ if a.db.noPins or not p or not p.x or not p.y or not WorldMapFrame or not WorldMapFrame.GetMapID or not WorldMapFrame.GetCanvas or not WorldMapFrame:IsShown() or WorldMapFrame:GetMapID()~=C_Map.GetBestMapForUnit("player") or p.zone~=a.zone() then return end
  local canvas=WorldMapFrame:GetCanvas()
  if not canvas then return end
  local function place(i,x,y)
   if not pins[i] then pins[i]=canvas:CreateTexture(nil,"OVERLAY") end
   local pin=pins[i]
-  pin:SetColorTexture(1,.75,.14,i==1 and 1 or .45)
+  a.paint(pin,a.colors.ochre,i==1 and 1 or .45)
   pin:SetSize(i==1 and 10 or 5,i==1 and 10 or 5)
   pin:ClearAllPoints()
   pin:SetPoint("CENTER",canvas,"TOPLEFT",x*canvas:GetWidth()/100,-y*canvas:GetHeight()/100)

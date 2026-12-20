@@ -4,7 +4,7 @@ guide:SetSize(112,100)
 guide:Hide()
 local back = guide:CreateTexture(nil,"BACKGROUND")
 back:SetAllPoints()
-back:SetColorTexture(.026,.055,.071,.87)
+addon.paint(back,addon.colors.ink,.94)
 for i=0,31 do
     local t=i*math.pi/16
     local len=i%8==0 and 7 or (i%4==0 and 5 or 2)
@@ -12,14 +12,14 @@ for i=0,31 do
     tick:SetStartPoint("CENTER",guide,36*math.sin(t),10+36*math.cos(t))
     tick:SetEndPoint("CENTER",guide,(36-len)*math.sin(t),10+(36-len)*math.cos(t))
     tick:SetThickness(i%8==0 and 3 or 1.5)
-    tick:SetColorTexture(.95,.75,.43,i%4==0 and 1 or .55)
+    addon.paint(tick,addon.colors.ochre,i%4==0 and 1 or .55)
 end
 local range = guide:CreateFontString(nil,"OVERLAY","GameFontNormal")
 range:SetPoint("BOTTOM",0,6)
-range:SetTextColor(.98,.82,.55)
+range:SetTextColor(unpack(addon.colors.sand))
 local function stroke(parent,width)
     local line=parent:CreateLine(nil,"OVERLAY")
-    line:SetColorTexture(.36,.93,.78,1)
+    addon.paint(line,addon.colors.turquoise)
     line:SetThickness(width)
     return line
 end
@@ -92,7 +92,7 @@ local function drawMap(east,north,yards,facing)
         ray=stroke(Minimap,3)
         tip=Minimap:CreateTexture(nil,"OVERLAY")
         tip:SetSize(6,6)
-        tip:SetColorTexture(1,.82,.32,1)
+        addon.paint(tip,addon.colors.ochre)
     end
     local radius=math.min(Minimap:GetWidth(),Minimap:GetHeight())*.5
     local view=C_Minimap and C_Minimap.GetViewRadius and C_Minimap.GetViewRadius()

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Trail Ledger
 ## Notes: Standalone Forever progression guide. /trail help
-## Version: 3.0.0-alpha3
+## Version: 3.0.0-alpha4
 ## SavedVariablesPerCharacter: TrailLedgerDB
 Store.lua
 Data\Quest0.lua

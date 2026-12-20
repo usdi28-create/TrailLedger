@@ -1,4 +1,4 @@
-# Trail Ledger 3.0.0-alpha3
+# Trail Ledger 3.0.0-alpha4
 
 Personal English-language WoW Forever build for interface 16001. No required addons. Data is included. Auctionator, if present, can supply cached prices. This is an offline-tested alpha. A real-client test is still needed.
 
@@ -6,9 +6,18 @@ Personal English-language WoW Forever build for interface 16001. No required add
 
 Close the game before replacing the addon. Run the included installer from the extracted folder with `bash Install-TrailLedger.sh` on the original Linux machine, or copy only TrailLedger into the Forever Interface/AddOns folder after backing up the old folder. Start the game, enable Trail Ledger and type `/trail menu`. Check `/trail help` for indexing status. Upgrading from Alpha 1 retains your route position. Older beta saves restart at your level. Per-character settings, positions and checkmarks are retained. Back up character SavedVariables separately before switching versions. To roll back, close the game and replace the new folder with the old one from Interface/TrailLedger-backups.
 
+## Compatibility in Alpha 4
+
+Open **Options** with `/trailledger options` outside combat. If another addon already uses `/trail`, use `/trailledger` for every command below. The journal, tracker and compass use a warm cedar and clay palette with sand text, turquoise highlights and ochre markers.
+
+- With EllesmereUI Minimap loaded, the launcher starts off. Enable **Minimap button** in Options if desired. It follows the map independently of the button flyout. Drag it clear of other icons.
+- Gear tooltips, minimap line, world map markers, Auctionator prices and the flight timer start off unless previously configured. Turn on only the features you need. Party sharing stays opt-in.
+- `/trailledger safe` hides the tracker, journal and launcher and switches off shared features. Use `/reload` to remove previously registered tooltip and taxi hooks. Your route and positions are preserved.
+- If chat commands fail across addons, disable only Trail Ledger on the character screen and compare after logging in again. To collect the first error use `/console scriptErrors 1` followed by `/reload`, then restore the setting with `/console scriptErrors 0` if it was off.
+
 ## Guide
 
-Left-click the **map icon** on the lower-left minimap rim to open Options, even with the tracker hidden. Drag it around the rim to reposition it. Lock positions prevents dragging. Reset positions or `/trail center` restores the default.
+When enabled, left-click the **map icon** on the lower-left minimap rim to open Options, even with the tracker hidden. Drag it around the rim to reposition it. Lock positions prevents dragging. Reset positions or `/trail center` restores the default.
 
 Open the main journal with **Journal** on the tracker or `/trail journal`. The seven tabs cover Journey, Dungeons, Equipment, Character, Trades, Travel and Options. Choose a section, search with Enter, then select a result on the left. Scroll the detail pane for long entries. Press Escape to close. The tracker keeps guiding you while you browse.
 

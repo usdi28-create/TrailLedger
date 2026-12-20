@@ -9,7 +9,7 @@ local quest=C_QuestLog
 local ui=addon.ui
 local bg=panel:CreateTexture(nil,"BACKGROUND")
 bg:SetAllPoints()
-bg:SetColorTexture(.029,.057,.073,.95)
+addon.paint(bg,addon.colors.ink,.97)
 ui.rect(panel,0,0,326,36,ui.sea,1,"BORDER")
 ui.compass(panel,19,18,12)
 ui.rect(panel,0,36,326,2,ui.sea,1,"BORDER")
@@ -25,7 +25,7 @@ local function label(font,x,y,width,lines,color)
 end
 local section=label("GameFontNormalSmall",39,12,248,1,ui.mint)
 local title=label("GameFontNormalLarge",15,51,296,2,{1,.93,.76})
-local body=label("GameFontHighlight",15,80,296,3,{.87,.91,.92})
+local body=label("GameFontHighlight",15,80,296,3,addon.colors.sand)
 body:SetSpacing(3)
 local nav=label("GameFontNormal",15,130,296,1,ui.gold)
 local place,placeArrow
@@ -245,8 +245,16 @@ local function login()
     TrailLedgerDB=TrailLedgerDB or {}
     db=TrailLedgerDB
     db.checked=db.checked or {}
+    for _,key in ipairs({"noLine","noPins","noTips"}) do
+        if db[key]==nil then db[key]=true end
+    end
+    if db.noLauncher==nil then
+        local loaded=C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
+        db.noLauncher=loaded and loaded("EllesmereUIMinimap") or false
+    end
     steps=addon.init(db,token,sky,class)
     if db.spec then addon.spec(db,db.spec:lower()) end
+    addon.configureTravel()
     addon.enableTips(db)
     if db.follow then choose("Smart") end
     local loaded,why=pcall(addon.loadLibrary)
@@ -262,7 +270,7 @@ local function login()
     lock(db.locked or false)
     addon.initMinimap(db)
     if not db.hidden then panel:Show() end
-    print("Trail Ledger loaded. /trail toggles the guide. /trail help for commands.")
+    print("Trail Ledger loaded. "..(addon.alias and (addon.alias.." options opens settings.") or "Chat aliases unavailable."))
 end
 local pending,bagDirty=false,true
 local prior
@@ -284,7 +292,17 @@ local function refresh()
     render()
 end
 panel:SetScript("OnEvent",function(_,event,id)
-    if event=="PLAYER_LOGIN" then login() end
+    if event=="PLAYER_LOGIN" then
+        if addon.started then return end
+        local ok,err=pcall(login)
+        if not ok then
+            addon.startError=tostring(err)
+            print("Trail Ledger startup failed: "..addon.startError)
+            return
+        end
+        addon.started=true
+    end
+    if not addon.started then return end
     if db and (event=="ZONE_CHANGED_NEW_AREA" or event=="PLAYER_ENTERING_WORLD") then db.visited[addon.zone()]=true end
     if event=="PLAYER_LEVEL_UP" and db and db.spec then addon.spec(db,db.spec:lower()) end
     if event=="BAG_UPDATE_DELAYED" then bagDirty=true end
@@ -322,8 +340,7 @@ end)
 for _,event in ipairs({"PLAYER_LOGIN","PLAYER_ENTERING_WORLD","PLAYER_LEVEL_UP","PLAYER_MONEY","QUEST_ACCEPTED","QUEST_COMPLETE","QUEST_FINISHED","PLAYER_EQUIPMENT_CHANGED","GET_ITEM_INFO_RECEIVED","BAG_UPDATE_DELAYED","QUEST_LOG_UPDATE","QUEST_TURNED_IN","PLAYER_REGEN_ENABLED","ZONE_CHANGED_NEW_AREA"}) do
     pcall(panel.RegisterEvent,panel,event)
 end
-SLASH_TRAILLEDGER1="/trail"
-SlashCmdList.TRAILLEDGER=function(msg)
+function addon.command(msg)
     if not db then return end
     msg=msg:lower():match("^%s*(.-)%s*$")
     local cmd,query=msg:match("^(%S+)%s*(.-)$")
@@ -334,6 +351,7 @@ SlashCmdList.TRAILLEDGER=function(msg)
         return
     end
     if msg=="help" then
+        print("/trailledger options • /trailledger safe disables shared features and hides the tracker")
         print("/trail journal • /trail options • /trail toggles the tracker")
         print("/trail recipes <name> • /trail chain <quest ID> • /trail plan • /trail diagram")
         print("/trail menu • mode balanced|speed|equipment|dungeon|completionist|economic|exploration|custom")
@@ -381,7 +399,7 @@ SlashCmdList.TRAILLEDGER=function(msg)
         if n and n>=0 and n<=1000000 then db.budget=math.floor(n) end
         addon.openJournal("economy") return
     elseif cmd=="group" then
-        if query=="on" then db.share=true addon.broadcast() elseif query=="off" then db.share=false end
+        if query=="on" then db.share=true addon.configureTravel() addon.broadcast() elseif query=="off" then db.share=false addon.configureTravel() end
         addon.openJournal("group") return
     elseif cmd=="wish" then
         local id=tonumber(query)
@@ -402,6 +420,7 @@ SlashCmdList.TRAILLEDGER=function(msg)
     elseif msg=="hints" then db.noHints=not db.noHints
     elseif msg=="tips" then
         db.noTips=not db.noTips
+        addon.enableTips(db)
         print("Trail Ledger gear tips "..(db.noTips and "off" or "on"))
     elseif msg=="next" or msg=="prev" then
         if mode=="Tracked" then switch("Route") return end
@@ -414,6 +433,16 @@ SlashCmdList.TRAILLEDGER=function(msg)
         auto=true
         selected=nil
         skipFinished()
+    elseif msg=="safe" then
+        db.noPins,db.noLine,db.noTips,db.noLauncher=true,true,true,true
+        db.auction,db.flightTimer,db.share=false,false,false
+        addon.configureTravel()
+        addon.initMinimap(db)
+        addon.hideNavigation()
+        visible(false)
+        TrailLedgerJournal:Hide()
+        print("Trail Ledger shared features and tracker off. Reload to detach optional hooks.")
+        return
     elseif msg=="center" then
         place(true)
         placeArrow(true)

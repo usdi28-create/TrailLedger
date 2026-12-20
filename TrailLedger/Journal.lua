@@ -1,12 +1,7 @@
 local _,a=...
-local ink={.033,.062,.078}
-local sea={.055,.125,.145}
-local tile={.08,.17,.19}
-local gold={.97,.76,.42}
-local mint={.4,.91,.78}
-local pale={.98,.94,.82}
-local muted={.65,.77,.79}
-local green={.08,.31,.29}
+local colors=a.colors
+local ink,sea,tile,gold=colors.ink,colors.cedar,colors.clay,colors.ochre
+local mint,pale,muted,green=colors.turquoise,colors.sand,colors.muted,colors.teal
 local function at(f,x,y,w,h)
  f:SetPoint("TOPLEFT",x,-y)
  f:SetSize(w,h)
@@ -42,7 +37,7 @@ local function button(f,x,y,w,h,name,fn)
   text:SetTextColor(unpack(active and gold or pale))
  end
  b:paint(false)
- b:SetScript("OnEnter",function() fill:SetColorTexture(.15,.38,.36) end)
+ b:SetScript("OnEnter",function() a.paint(fill,colors.rust) end)
  b:SetScript("OnLeave",function() b:paint(b.selected) end)
  b:SetScript("OnClick",fn)
  return b
@@ -78,7 +73,7 @@ local win=CreateFrame("Frame","TrailLedgerJournal",UIParent)
 win:Hide()
 win:SetSize(W,H)
 win:SetPoint("CENTER")
-win:SetFrameStrata("DIALOG")
+win:SetFrameStrata("HIGH")
 win:SetClampedToScreen(true)
 win:SetMovable(true)
 win:EnableMouse(true)
@@ -92,7 +87,7 @@ rect(win,0,0,W,2,gold,1,"ARTWORK")
 rect(win,0,H-2,W,2,green,1,"ARTWORK")
 compass(win,44,36,25)
 for j,points in ipairs({{280,63,365,30,405,47,495,11,570,50,607,32,700,69},{340,69,414,46,445,58,514,29,552,49,575,44,630,69}}) do
- for i=1,#points-2,2 do line(win,points[i],points[i+1],points[i+2],points[i+3],j==1 and tile or green,2) end
+ for i=1,#points-2,2 do line(win,points[i],points[i+1],points[i+2],points[i+3],j==1 and colors.rust or mint,2) end
 end
 label(win,81,14,230,"GameFontNormalLarge",gold):SetText("TRAIL LEDGER")
 local subtitle=label(win,81,40,300,"GameFontHighlightSmall",muted)
@@ -185,7 +180,7 @@ local queue=button(browse,666,421,128,36,"Add stop",function()
   print("Trail Ledger • Added "..detail.title)
  end
 end)
-local plan=button(browse,804,421,116,36,"Plan run",function() SlashCmdList.TRAILLEDGER("plan") win:Hide() end)
+local plan=button(browse,804,421,116,36,"Plan run",function() a.command("plan") win:Hide() end)
 local function where(p)
  if p.zone and p.x and p.y then return string.format("%s   %.1f, %.1f",p.zone,p.x,p.y) end
  return p.zone or ""
@@ -264,10 +259,13 @@ toggle("Lock positions","locked",false,640,66, function(v) api.lock(v) end)
 toggle("Direction arrow","noArrow",true,36,117)
 toggle("Minimap line","noLine",true,338,117)
 toggle("Map markers","noPins",true,640,117)
-toggle("Gear tooltips","noTips",true,36,168)
+toggle("Gear tooltips","noTips",true,36,168,function() a.enableTips(a.db) end)
+toggle("Minimap button","noLauncher",true,36,213,function() a.initMinimap(a.db) end)
+toggle("Auctionator prices","auction",false,338,213)
+toggle("Flight timer","flightTimer",false,640,213,a.configureTravel)
 toggle("Zone hints","noHints",true,338,168)
 button(options,640,168,278,38,"Reset positions",function() win:ClearAllPoints() win:SetPoint("CENTER") api.reset() end)
-label(options,36,248,500,"GameFontNormalLarge",gold):SetText("Smart guide priorities")
+label(options,36,260,500,"GameFontNormalLarge",gold):SetText("Smart guide priorities")
 for i,name in ipairs({"Balanced","Speed","Equipment","Dungeon","Economic","Exploration","Completionist","Custom"}) do
  local b=button(options,36+(i-1)%4*225,290+math.floor((i-1)/4)*47,208,38,name,function()
   a.db.style=name:lower() refreshOptions() api.refresh()
@@ -316,7 +314,8 @@ end
 for i,g in ipairs(groups) do tabs[i]=button(win,18+(i-1)*133,78,128,36,g[1],function() loadView(g[2][2]) end) end
 for i=1,8 do sub[i]=button(browse,18+(i-1)*116,4,112,32,"",function() loadView(groups[group][i+1][2]) end) end
 function a.openJournal(v,q,focus)
- if not api or InCombatLockdown() then return end
+ if not api then return end
+ if InCombatLockdown() then print("Trail Ledger journal is unavailable during combat.") return end
  scaleWindow()
  win:Show()
  loadView(v or view,q,focus)
@@ -333,12 +332,19 @@ a.journalState=function() return view,items,pos,detail end
 
 -- Keep the launcher independent of the tracker and journal visibility.
 function a.initMinimap(db)
- if not Minimap or a.minimapButton then return end
- local b=CreateFrame("Button","TrailLedgerMinimapButton",Minimap)
+ if a.minimapButton then
+  a.launcherWatcher:SetShown(not db.noLauncher)
+  a.minimapButton:SetShown(not db.noLauncher and Minimap:IsVisible())
+  return
+ end
+ if db.noLauncher or not Minimap then return end
+ -- Follow the map anchor without becoming a child managed by a button collector.
+ local b=CreateFrame("Button",nil,UIParent)
  a.minimapButton=b
  b:SetSize(32,32)
+ b:SetShown(Minimap:IsVisible())
  b:SetFrameStrata("MEDIUM")
- b:SetFrameLevel(Minimap:GetFrameLevel()+8)
+ b:SetFrameLevel(8)
  b:RegisterForClicks("LeftButtonUp")
  b:RegisterForDrag("LeftButton")
  b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
@@ -354,6 +360,9 @@ function a.initMinimap(db)
  border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
  border:SetSize(54,54)
  border:SetPoint("TOPLEFT",0,0)
+ local function hideTip()
+  if GameTooltip and GameTooltip:GetOwner()==b then GameTooltip:Hide() end
+ end
  local function position()
   local angle=db.minimapAngle or math.rad(225)
   local x,y=math.cos(angle),math.sin(angle)
@@ -379,24 +388,41 @@ function a.initMinimap(db)
  end
  b:SetScript("OnDragStart",function()
   if db.locked then return end
-  GameTooltip:Hide()
+  hideTip()
   b:SetScript("OnUpdate",drag)
  end)
  local function stop() b:SetScript("OnUpdate",nil) end
  b:SetScript("OnDragStop",stop)
- b:SetScript("OnHide",stop)
+ b:SetScript("OnHide",function() stop() hideTip() end)
  b:SetScript("OnEnter",function()
+  if not GameTooltip then return end
   GameTooltip:SetOwner(b,"ANCHOR_LEFT")
-  GameTooltip:AddLine("Trail Ledger",.97,.76,.42)
-  GameTooltip:AddLine("Left-click to open Options",.4,.91,.78)
+  GameTooltip:AddLine("Trail Ledger",unpack(gold))
+  GameTooltip:AddLine("Left-click to open Options",unpack(mint))
   if not db.locked then GameTooltip:AddLine("Drag to move around the minimap",.8,.85,.9) end
   GameTooltip:Show()
  end)
- b:SetScript("OnLeave",function() GameTooltip:Hide() end)
+ b:SetScript("OnLeave",hideTip)
  b:SetScript("OnClick",function()
-  GameTooltip:Hide()
+  hideTip()
   a.openJournal("options")
  end)
- Minimap:HookScript("OnSizeChanged",position)
+ -- Observe size/visibility from our own frame. Never hook or write to Minimap.
+ local watcher=CreateFrame("Frame",nil,UIParent)
+ watcher:SetShown(not db.noLauncher)
+ a.launcherWatcher=watcher
+ local elapsed,width,height=0
+ watcher:SetScript("OnUpdate",function(_,dt)
+  if db.noLauncher then return end
+  elapsed=elapsed+dt
+  if elapsed<.3 then return end
+  elapsed=0
+  local visible=Minimap:IsVisible()
+  if visible~=b:IsShown() then b:SetShown(visible) end
+  if visible and (width~=Minimap:GetWidth() or height~=Minimap:GetHeight()) then
+   width,height=Minimap:GetWidth(),Minimap:GetHeight()
+   position()
+  end
+ end)
  position()
 end

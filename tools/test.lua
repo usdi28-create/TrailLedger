@@ -1,7 +1,7 @@
 local frames={}
 local noop=function()end
-local function frame(_,name)
- local f={scripts={},shown=true}
+local function frame(_,name,parent)
+ local f={scripts={},shown=true,parent=parent}
  function f:SetScript(e,fn) self.scripts[e]=fn end
  function f:IsShown()return self.shown end
  function f:Show() self.shown=true end
@@ -20,6 +20,7 @@ local function frame(_,name)
 end
 CreateFrame=frame UIParent=frame()
 Minimap=frame() GameTooltip=frame()
+function Minimap:IsVisible() return self.shown end
 function Minimap:GetFrameLevel() return 2 end
 function Minimap:GetCenter() return 80,80 end
 function Minimap:GetEffectiveScale() return 1 end
@@ -50,6 +51,25 @@ C_Map={GetAreaInfo=function(i)return zones[i] or ("area"..i)end,GetMapInfo=funct
 C_Container={GetContainerNumSlots=zero,GetContainerNumFreeSlots=function()return 0,0 end}
 C_Item={GetItemInfo=noop,GetItemInfoInstant=noop,GetItemStats=noop}
 TrailLedgerDB={index=6,checked={legacy=true}}
+local managed=arg[5]=="managed"
+local external=function() error("another addon owns this command") end
+local hooks,tips,registrations=0,0,0
+if managed then
+ C_AddOns={IsAddOnLoaded=function(name) return name=="EllesmereUIMinimap" end}
+ SLASH_EUI1="/eui"
+ SLASH_OTHER1="/trail"
+ SlashCmdList.EUI=external
+ SlashCmdList.OTHER=external
+ TrailLedgerDB.hidden=true
+end
+Minimap.HookScript=function() error("hooked shared minimap") end
+TakeTaxiNode=noop
+TaxiNodeName=noop
+hooksecurefunc=function() hooks=hooks+1 end
+Enum={TooltipDataType={Item=1}}
+local post
+TooltipDataProcessor={AddTooltipPostCall=function(_,fn) tips=tips+1 post=fn end}
+C_ChatInfo={RegisterAddonMessagePrefix=function() registrations=registrations+1 return true end}
 local a={}
 for l in io.lines("TrailLedger/TrailLedger.toc")do
  if l:match("%.lua$")then assert(loadfile("TrailLedger/"..l:gsub("\\","/")))("TrailLedger",a) end
@@ -57,14 +77,30 @@ end
 local panel=TrailLedgerPanel
 local function event(e,...)panel.scripts.OnEvent(panel,e,...)end
 event("PLAYER_LOGIN")
-for _,f in ipairs(frames)do if f~=panel then local i=0 while f.scripts.OnUpdate do f.scripts.OnUpdate(f,.05) i=i+1 assert(i<1000)end end end
+for _,f in ipairs(frames)do if f~=panel and f~=a.launcherWatcher then local i=0 while f.scripts.OnUpdate do f.scripts.OnUpdate(f,.05) i=i+1 assert(i<1000)end end end
 print(a.coverage,#a.steps)
 assert(a.ready and a.coverage:find("• 0 read errors") and a.db.checked.legacy)
 assert(a.leg(1413,"Stranglethorn Vale"))
 assert(a.leg(1413,"Orgrimmar"))
 assert(a.has(8589934770,8589934592) and not a.has(8589934770,4294967296))
 if class=="HUNTER" and race=="Skyborne" then assert(a.byID[94978]) end
-local cmd=SlashCmdList.TRAILLEDGER
+local cmd=assert(SlashCmdList.TRAILLEDGER)
+assert(a.started and a.db.noLine and a.db.noPins and a.db.noTips)
+assert(hooks==0 and tips==0 and registrations==0)
+if managed then
+ assert(SLASH_TRAILLEDGER1=="/trailledger" and not SLASH_TRAILLEDGER2)
+ assert(SlashCmdList.OTHER==external and SlashCmdList.EUI==external)
+ assert(a.db.noLauncher and not a.minimapButton and not panel:IsShown())
+ cmd("options")
+ assert(TrailLedgerJournal:IsShown() and a.journalState()=="options")
+ for _,f in ipairs(frames) do
+  if f.caption and f.caption.text=="Minimap button     OFF" then f.scripts.OnClick(f) break end
+ end
+ assert(a.minimapButton and a.minimapButton.parent==UIParent)
+ TrailLedgerJournal:Hide()
+else
+ assert(SLASH_TRAILLEDGER1=="/trail" and SLASH_TRAILLEDGER2=="/trailledger")
+end
 local function test(v)
  io.write(v.." ") io.flush()
  cmd(v) panel.scripts.OnUpdate(panel,.15)
@@ -170,7 +206,7 @@ if arg[5]=="deep" then
 end
 collectgarbage()
 print("Additional checks passed",math.floor(collectgarbage("count")/1024).." MiB after collection")
-local launcher=assert(TrailLedgerMinimapButton)
+local launcher=assert(a.minimapButton)
 cmd("unlock")
 launcher.scripts.OnDragStart()
 launcher.scripts.OnUpdate()
@@ -192,4 +228,32 @@ assert(not panel:IsShown() and objective==a.current)
 cmd("gear")
 launcher.scripts.OnClick()
 assert(a.journalState()=="options")
-print("Minimap launcher checks passed")
+assert(launcher.parent==UIParent)
+GameTooltip.GetOwner=function() return Minimap end
+GameTooltip:Show()
+launcher.scripts.OnLeave()
+assert(GameTooltip:IsShown())
+GameTooltip.GetOwner=function() return launcher end
+launcher.scripts.OnLeave()
+assert(not GameTooltip:IsShown())
+Minimap:Hide()
+a.launcherWatcher.scripts.OnUpdate(nil,.4)
+assert(not launcher:IsShown())
+Minimap:Show()
+a.launcherWatcher.scripts.OnUpdate(nil,.4)
+assert(launcher:IsShown())
+assert(tips==0 and hooks==0)
+cmd("tips")
+assert(tips==1 and post)
+a.enableTips(saved)
+assert(tips==1)
+saved.flightTimer=true
+a.configureTravel()
+a.configureTravel()
+assert(hooks==1)
+cmd("safe")
+assert(not panel:IsShown() and not launcher:IsShown() and not saved.share)
+assert(saved.noTips and saved.noPins and saved.noLine and not saved.flightTimer)
+cmd("options")
+assert(a.journalState()=="options" and TrailLedgerJournal:IsShown())
+print("Launcher, command isolation, optional hooks and safe mode passed")

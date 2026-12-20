@@ -101,7 +101,7 @@ function addon.gear(db,rewards)
     local list={}
     local profile=addon.profile(db)
     local function inspect(link,source)
-        if not link then return end
+        if type(link)~="string" then return end
         local _,_,_,equip=C_Item.GetItemInfoInstant(link)
         if not rewards and not slots[(equip or ""):gsub("^INVTYPE_","")] then return end
         local note,delta=addon.compare(link,profile)
@@ -127,12 +127,12 @@ end
 
 
 function addon.enableTips(db)
-    if addon.tipsInstalled or not TooltipDataProcessor or not Enum or not Enum.TooltipDataType then return end
+    if db.noTips or addon.tipsInstalled or not TooltipDataProcessor or not TooltipDataProcessor.AddTooltipPostCall or not Enum or not Enum.TooltipDataType then return end
     local function addEstimate(tooltip,data)
         if db.noTips or tooltip~=GameTooltip or InCombatLockdown() then return end
         local link=data and data.hyperlink
         if issecretvalue and issecretvalue(link) then return end
-        if not link then return end
+        if type(link)~="string" then return end
         local _,_,_,equip=C_Item.GetItemInfoInstant(link)
         if not slots[(equip or ""):gsub("^INVTYPE_","")] then return end
         local note,delta=addon.compare(link,addon.profile(db))
@@ -140,8 +140,16 @@ function addon.enableTips(db)
         if delta>0 then tooltip:AddLine("Trail Ledger • "..first,.36,.95,.68,true)
         else tooltip:AddLine("Trail Ledger • "..first,.94,.79,.5,true) end
     end
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item,addEstimate)
-    addon.tipsInstalled=true
+    local busy=false
+    local function guarded(tooltip,data)
+        if busy or db.noTips then return end
+        busy=true
+        local ok=pcall(addEstimate,tooltip,data)
+        busy=false
+        if not ok then db.noTips=true print("Trail Ledger gear tips disabled after an item error.") end
+    end
+    addon.tipsInstalled=pcall(TooltipDataProcessor.AddTooltipPostCall,Enum.TooltipDataType.Item,guarded)
+    if not addon.tipsInstalled then db.noTips=true end
 end
 
 function addon.bagAdvice()

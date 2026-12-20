@@ -72,7 +72,7 @@ local function economy(add)
     if class==6 then ammo=ammo+v.stackCount end
     if name then
      local msg=need[id] and "Quest material • "..need[id] or (class==7 and "Trade material • check recipes" or quality==0 and "Vendor candidate" or "Review before selling")
-     local auction=Auctionator and Auctionator.API and Auctionator.API.v1
+     local auction=a.db.auction and Auctionator and Auctionator.API and Auctionator.API.v1
      local market
      if auction and auction.GetAuctionPriceByItemID then
       local ok,p=pcall(auction.GetAuctionPriceByItemID,"TrailLedger",id)
@@ -325,7 +325,7 @@ function a.sheet(panel,p)
   end
  end
  for i,v in ipairs(sheet.tiles) do v:SetTexture(p.cave[11][i]) end
- if not sheet.dot then sheet.dot=sheet:CreateTexture(nil,"OVERLAY") sheet.dot:SetSize(9,9) sheet.dot:SetColorTexture(1,.8,.1,1) end
+ if not sheet.dot then sheet.dot=sheet:CreateTexture(nil,"OVERLAY") sheet.dot:SetSize(9,9) a.paint(sheet.dot,a.colors.ochre) end
  local x,y=a.cavePosition(p.cave)
  sheet.dot:Hide()
  if x then sheet.dot:ClearAllPoints() sheet.dot:SetPoint("CENTER",sheet,"TOPLEFT",320*x,-240*y) sheet.dot:Show() end
@@ -361,7 +361,7 @@ function a.drawDungeon(panel,p)
    index=index+1
    if not b.lines[index] then b.lines[index]=b:CreateLine(nil,"ARTWORK") end
    local l=b.lines[index]
-   l:SetThickness(2) l:SetColorTexture(.24,.84,.73,path[1]==1 and .95 or .4)
+   l:SetThickness(2) a.paint(l,a.colors.turquoise,path[1]==1 and .95 or .4)
    l:SetStartPoint("CENTER",b,pt(path[i],path[i+1]))
    l:SetEndPoint("CENTER",b,pt(path[j],path[j+1]))
    l:Show()

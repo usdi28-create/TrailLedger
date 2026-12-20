@@ -1,4 +1,41 @@
 local _,a=...
+-- Keep diagnostics available even if a later module fails to load.
+local function dispatch(msg)
+ if not a.command or not a.started then
+  print("Trail Ledger startup incomplete. "..(a.startError or "Check Lua errors with /console scriptErrors 1 and /reload."))
+  return
+ end
+ a.command(msg or "")
+end
+local function register()
+ local key="TRAILLEDGER"
+ if SlashCmdList[key] or _G["SLASH_"..key.."1"] then key="TRAILLEDGERFOREVER" end
+ if SlashCmdList[key] or _G["SLASH_"..key.."1"] then return end
+ local used={}
+ for k,v in pairs(_G) do
+  if type(k)=="string" and k:match("^SLASH_.+%d+$") and type(v)=="string" and not (issecretvalue and issecretvalue(v)) then
+   used[v:lower()]=true
+  end
+ end
+ local n=0
+ for _,alias in ipairs({"/trail","/trailledger"}) do
+  if not used[alias] and not (hash_SlashCmdList and hash_SlashCmdList[alias:upper()]) then
+   n=n+1
+   _G["SLASH_"..key..n]=alias
+   a.alias=a.alias or alias
+  end
+ end
+ if n>0 then SlashCmdList[key]=dispatch end
+end
+register()
+a.colors={
+ ink={.105,.066,.058}, cedar={.224,.119,.088}, clay={.34,.17,.115},
+ ochre={1,.755,.36}, turquoise={.34,.90,.84}, sand={1,.928,.80},
+ muted={.86,.756,.65}, teal={.034,.275,.265}, rust={.69,.30,.17}
+}
+function a.paint(texture,color,alpha)
+ texture:SetColorTexture(color[1],color[2],color[3],alpha or 1)
+end
 a.records={Quest={},Npc={},Item={},Object={}}
 a.plans,a.chapters,a.loadouts={},{},{}
 function a.AddQuestPlan(key,list) a.plans[key]=list end
