@@ -114,7 +114,7 @@ function a.rate(p,active,ready)
  if unlock>0 then reason[#reason+1]="chain opener" end
  if group then reason[#reason+1]=group end
  if gear>0 then reason[#reason+1]=gear==5 and "wishlist" or "possible upgrade" end
- if cash>0 then reason[#reason+1]=math.floor(cash/100).."s best sale" end
+ if cash>0 then reason[#reason+1]=a.money(cash).." best sale" end
  if diff>0 then reason[#reason+1]="high level" end
  p.note=p.note.."\n"..table.concat(reason," • ")
  if #prizes>0 then p.body=p.body.."\nRewards: "..table.concat(prizes,", ") end
@@ -197,12 +197,12 @@ function a.dungeon(d,mode)
    p.note=ok and "In bags" or (r.kind.." • "..(p.note or r.drop or "Check access"))
    table.insert(list,1,p)
   end
-  local free,ammo=a.supplies()
+  local free,ammo,total=a.supplies()
   local role={}
   if UnitGroupRolesAssigned and IsInGroup() then
    for _,u in ipairs({"player","party1","party2","party3","party4"}) do local x=UnitGroupRolesAssigned(u) if x and x~="NONE" then role[x]=(role[x] or 0)+1 end end
   end
-  local supply=free.." free slots"..(a.class=="HUNTER" and " • "..ammo.." ammunition" or "")
+  local supply=free.."/"..total.." general slots open"..(a.class=="HUNTER" and " • "..ammo.." ammunition" or "")
   if next(role) then supply=supply.."\n"..(role.TANK or 0).." tanks • "..(role.HEALER or 0).." healers • "..(role.DAMAGER or 0).." damage" end
   table.insert(list,1,{title="Readiness",body=supply.."\n"..(GetBindLocation and ("Hearthstone: "..GetBindLocation()) or ""),note="Check keys and prerequisites on the next pages."})
   table.insert(list,1,{title=d.title,body=d.body.."\n"..(info.description or ""),note=("%s suggested • %d/%d done • %d active • %d recorded runs"):format(info.level or d.level,done,total,held,a.db.runs[d.title] or 0)})
@@ -233,13 +233,20 @@ function a.dungeon(d,mode)
  return list
 end
 
-function a.supplies()
- local free,ammo=0,0
+function a.supplies(slotsOnly)
+ local free,ammo,total,specialFree,specialTotal=0,0,0,0,0
  for bag=0,4 do
+  local slots=C_Container.GetContainerNumSlots(bag) or 0
   local n,kind=C_Container.GetContainerNumFreeSlots(bag)
-  if kind==0 then free=free+n end
-  if a.class=="HUNTER" then
-   for slot=1,C_Container.GetContainerNumSlots(bag) do
+  if not kind or kind==0 then
+   total=total+slots
+   free=free+(n or 0)
+  else
+   specialTotal=specialTotal+slots
+   specialFree=specialFree+(n or 0)
+  end
+  if not slotsOnly and a.class=="HUNTER" then
+   for slot=1,slots do
     local item=C_Container.GetContainerItemInfo(bag,slot)
     if item then
      local _,_,_,_,_,class=C_Item.GetItemInfoInstant(item.itemID)
@@ -248,7 +255,7 @@ function a.supplies()
    end
   end
  end
- return free,ammo
+ return free,ammo,total,specialFree,specialTotal
 end
 function a.opportunities(zone)
  local out={}

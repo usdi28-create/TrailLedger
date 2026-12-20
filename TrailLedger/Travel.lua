@@ -140,14 +140,13 @@ function a.partyPages()
  return out
 end
 local f=CreateFrame("Frame")
-for _,event in ipairs({"TAXIMAP_OPENED","ENCOUNTER_END","SKILL_LINES_CHANGED","PLAYER_CONTROL_GAINED"}) do pcall(f.RegisterEvent,f,event) end
+for _,event in ipairs({"TAXIMAP_OPENED","ENCOUNTER_END","PLAYER_CONTROL_GAINED"}) do pcall(f.RegisterEvent,f,event) end
 f:SetScript("OnEvent",function(_,event,x,y,z,w,result)
  if not a.db then return end
  if event=="TAXIMAP_OPENED" then taxi()
  elseif event=="PLAYER_CONTROL_GAINED" then a.arrival=nil
  elseif event=="GROUP_ROSTER_UPDATE" then peers={}
  elseif event=="ENCOUNTER_END" and result==1 and y then a.db.bosses[y]=true
- elseif event=="SKILL_LINES_CHANGED" then a.skill=a.skills()
  elseif event=="CHAT_MSG_ADDON" and x==prefix and z=="PARTY" and party() and type(y)=="string" and #y<=250 and w then
   if UnitName and w==UnitName("player") then return end
   local lvl,step,id,d,missing,goals,ids=y:match("^(%d+);(%d+);(%d+);(%d+);([%d,]*);([%d,]*);([%d,]*)$")

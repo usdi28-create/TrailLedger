@@ -86,6 +86,7 @@ local function location()
 end
 local function choose(view,query)
     mode,term,index,selected=view,query or "",1,nil
+    if view~="Rewards" then db.activeRun=view=="queue" and db.queue[1] and db.queue[1].runName or nil end
     if view=="Smart" or view=="Route" then db.follow=view=="Smart" end
 
 end
@@ -98,7 +99,7 @@ local function list(view,q)
     local entries=activeQuests()
     return addon.pages(view,q,entries) or addon.questPages(view,entries,q)
 end
-local pinned
+local pinned,prior
 local function build()
     if mode=="Tracked" and pinned then
         pages={pinned.id and addon.byID[pinned.id] and addon.questCard(pinned.id) or pinned}
@@ -114,6 +115,7 @@ local function build()
     index=math.max(1,math.min(index,#pages))
 end
 local empty={
+    queue="No more stops. Open the journal to choose your next route.",
     Sweep="No unfinished records found. Check coverage below, or use /trail sweep all.",
     Smart="No local pickups or visible quests. Expand your quest log or try Route.",
     Log="Expand the quest log or accept a quest.",
@@ -126,14 +128,14 @@ local function display()
     local row=pages[index]
     if mode=="Route" then current=addon.routeTarget(row)
     elseif row then current=addon.detail(row)
-    else current={title="No results",body=empty[mode] or "No matches yet. Check your filter or wait for indexing.",note=addon.coverage} end
+    else current={title=mode=="queue" and "Route complete" or "No results",body=empty[mode] or "No matches yet. Check your filter or wait for indexing.",note=addon.coverage} end
     addon.current=current
     if row and mode~="resume" and mode~="Rewards" then
         db.last={title=current.title,body=current.body,zone=current.zone,x=current.x,y=current.y,note="Last viewed • "..mode}
     end
     local count=mode=="Route" and db.index or index
     local level=current.level and current.level>0 and ("Lv "..current.level.."  •  ") or ""
-    local heading=(current.act and current.act:upper()) or phase(current) or mode:upper()
+    local heading=current.runName and ("RUN • "..current.runName) or (current.act and current.act:upper()) or phase(current) or mode:upper()
     section:SetText(heading.."  •  "..level..(#pages>0 and count.." / "..#pages or "0"))
     bar:SetWidth(math.max(1,326*count/math.max(1,#pages)))
     title:SetText(current.title)
@@ -201,7 +203,39 @@ local function track(view,row,p)
     end
     render()
 end
-addon.bindJournal({list=list,refresh=render,lock=lock,visible=visible,track=track,
+local function planRun()
+    if InCombatLockdown() then print("Trail Ledger • Plan a run after combat.") return end
+    local dungeon=addon.dungeons[db.lastDungeon or 1]
+    if not dungeon then print("Trail Ledger • Select a dungeon first.") return end
+    local map=C_Map.GetBestMapForUnit("player")
+    local zone=addon.zone()
+    local connected=map and (zone==dungeon.zone or addon.leg(map,dungeon.zone))
+    local stops={}
+    for _,p in ipairs(addon.pages("plan","",{})) do
+        if p.zone and p.x and p.y and (p.entrance or (connected and (p.zone==zone or addon.leg(map,p.zone)))) then
+            p.runName=dungeon.title
+            stops[#stops+1]=p
+        end
+    end
+    if #stops==0 then print("Trail Ledger • No mapped stops for this dungeon.") return end
+    local count=#stops
+    for _,p in ipairs(db.queue) do
+        if not p.runName then stops[#stops+1]=p end
+    end
+    db.queue=stops
+    addon.hideNavigation()
+    choose("queue")
+    prior=nil
+    visible(true)
+    render()
+    TrailLedgerJournal:Hide()
+    if connected then
+        print(("Trail Ledger • %s • %d stop(s) • %s"):format(dungeon.title,count,current.title))
+    else
+        print("Trail Ledger • Tracking the entrance. No mapped connection to "..dungeon.zone.." from here.")
+    end
+end
+addon.bindJournal({plan=planRun,list=list,refresh=render,lock=lock,visible=visible,track=track,
     reset=function() place(true) placeArrow(true) if addon.resetMinimap then addon.resetMinimap() end end})
 local function journal()
     if TrailLedgerJournal:IsShown() then TrailLedgerJournal:Hide() return end
@@ -256,7 +290,7 @@ local function login()
     if db.spec then addon.spec(db,db.spec:lower()) end
     addon.configureTravel()
     addon.enableTips(db)
-    if db.follow then choose("Smart") end
+    if db.queue[1] and db.queue[1].runName and db.activeRun then choose("queue") elseif db.follow then choose("Smart") end
     local loaded,why=pcall(addon.loadLibrary)
     if not loaded then addon.coverage="Index unavailable • "..tostring(why) print(addon.coverage) end
     if not db.index or not steps[db.index] then sync(UnitLevel("player")) end
@@ -273,7 +307,6 @@ local function login()
     print("Trail Ledger loaded. "..(addon.alias and (addon.alias.." options opens settings.") or "Chat aliases unavailable."))
 end
 local pending,bagDirty=false,true
-local prior
 local function refresh()
     pending=false
     if not db or InCombatLockdown() then return end
@@ -303,6 +336,15 @@ panel:SetScript("OnEvent",function(_,event,id)
         addon.started=true
     end
     if not addon.started then return end
+    if event=="PLAYER_LOGOUT" then addon.saveProfile() return end
+    if event=="PLAYER_MONEY" or event=="BAG_UPDATE_DELAYED" then
+        addon.refreshStats()
+        if TrailLedgerJournal:IsShown() and addon.journalState()=="economy" then addon.journalUpdate() end
+    end
+    if event=="SKILL_LINES_CHANGED" or event=="PLAYER_ENTERING_WORLD" or event=="TRADE_SKILL_SHOW" or event=="PLAYER_REGEN_ENABLED" then
+        addon.skill=addon.skills()
+        addon.refreshTrades()
+    end
     if db and (event=="ZONE_CHANGED_NEW_AREA" or event=="PLAYER_ENTERING_WORLD") then db.visited[addon.zone()]=true end
     if event=="PLAYER_LEVEL_UP" and db and db.spec then addon.spec(db,db.spec:lower()) end
     if event=="BAG_UPDATE_DELAYED" then bagDirty=true end
@@ -337,7 +379,7 @@ panel:SetScript("OnEvent",function(_,event,id)
         C_Timer.After(.15,refresh)
     end
 end)
-for _,event in ipairs({"PLAYER_LOGIN","PLAYER_ENTERING_WORLD","PLAYER_LEVEL_UP","PLAYER_MONEY","QUEST_ACCEPTED","QUEST_COMPLETE","QUEST_FINISHED","PLAYER_EQUIPMENT_CHANGED","GET_ITEM_INFO_RECEIVED","BAG_UPDATE_DELAYED","QUEST_LOG_UPDATE","QUEST_TURNED_IN","PLAYER_REGEN_ENABLED","ZONE_CHANGED_NEW_AREA"}) do
+for _,event in ipairs({"PLAYER_LOGIN","PLAYER_LOGOUT","SKILL_LINES_CHANGED","TRADE_SKILL_SHOW","PLAYER_ENTERING_WORLD","PLAYER_LEVEL_UP","PLAYER_MONEY","QUEST_ACCEPTED","QUEST_COMPLETE","QUEST_FINISHED","PLAYER_EQUIPMENT_CHANGED","GET_ITEM_INFO_RECEIVED","BAG_UPDATE_DELAYED","QUEST_LOG_UPDATE","QUEST_TURNED_IN","PLAYER_REGEN_ENABLED","ZONE_CHANGED_NEW_AREA"}) do
     pcall(panel.RegisterEvent,panel,event)
 end
 function addon.command(msg)
@@ -351,6 +393,7 @@ function addon.command(msg)
         return
     end
     if msg=="help" then
+        print("/trail profiles • Character settings and learned professions")
         print("/trail terrain enables minimap routing • /trail direct uses straight lines • /trail line toggles the overlay")
         print("/trailledger options • /trailledger safe disables shared features and hides the tracker")
         print("/trail journal • /trail options • /trail toggles the tracker")
@@ -374,8 +417,7 @@ function addon.command(msg)
         panel:Hide()
         return
     elseif msg=="plan" then
-        for _,p in ipairs(addon.pages("plan","",{})) do table.insert(db.queue,p) end
-        choose("queue")
+        return planRun()
     elseif msg=="menu" or msg=="journal" then journal() return
     elseif msg=="options" then addon.openJournal("options") return
     elseif cmd=="mode" then

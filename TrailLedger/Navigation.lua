@@ -222,7 +222,8 @@ function addon.navigate(step,db,label)
         return
     end
     local route,status
-    if not db.directOnly and not (db.noLine and db.noArrow) and not (IsInInstance and IsInInstance()) then
+    local run=step and step.runName
+    if not db.directOnly and (run or not (db.noLine and db.noArrow)) and not (IsInInstance and IsInInstance()) then
         route,status=addon.walkRoute(map,px,py,x/100,y/100)
     else
         addon.cancelRoute()
@@ -242,6 +243,6 @@ function addon.navigate(step,db,label)
     local facing=GetPlayerFacing()
     if issecretvalue and issecretvalue(facing) then facing=nil end
     if db.noLine then hideMap() else drawMap(east,north,yards,facing,route) end
-    if db.noArrow then guide:Hide() else drawArrow(east,north,yards,facing) end
+    if db.noArrow and not run then guide:Hide() else drawArrow(east,north,yards,facing) end
 end
 addon.arrow=guide

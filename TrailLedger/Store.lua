@@ -71,22 +71,42 @@ function a.dataset()
  end
  return db
 end
+local names={[171]="Alchemy",[164]="Blacksmithing",[333]="Enchanting",[202]="Engineering",
+ [182]="Herbalism",[165]="Leatherworking",[186]="Mining",[393]="Skinning",
+ [197]="Tailoring",[185]="Cooking",[129]="First Aid",[356]="Fishing",[633]="Lockpicking"}
 function a.skills()
  local out={}
+ local function record(name,value,id)
+  local rank=tonumber(value)
+  if not name or not rank or rank<=0 then return end
+  if name=="Herb Gathering" then name="Herbalism" end
+  out[name]=math.max(out[name] or 0,rank)
+  if id then out[id]=math.max(out[id] or 0,rank) end
+ end
  if GetProfessions and GetProfessionInfo then
-  for _,i in pairs({GetProfessions()}) do
-   local n,_,v,_,_,_,k=GetProfessionInfo(i)
-   if n then out[n]=v if k then out[k]=v end end
+  local ok,list=pcall(function() return {GetProfessions()} end)
+  if ok then
+   for _,i in pairs(list) do
+    local good,n,_,rank,_,_,_,id=pcall(GetProfessionInfo,i)
+    if good then record(n,rank,id) end
+   end
   end
  end
  if GetNumSkillLines and GetSkillLineInfo then
-  for i=1,GetNumSkillLines() do
-   local n,h,_,v=GetSkillLineInfo(i)
-   if n and not h then out[n]=v end
+  for i=1,GetNumSkillLines() or 0 do
+   local n,header,_,rank=GetSkillLineInfo(i)
+   if not header then record(n,rank) end
   end
  end
- for id,n in pairs({[171]="Alchemy",[164]="Blacksmithing",[333]="Enchanting",[202]="Engineering",[182]="Herbalism",[165]="Leatherworking",[186]="Mining",[393]="Skinning",[197]="Tailoring",[185]="Cooking",[129]="First Aid",[356]="Fishing"}) do out[id]=out[id] or out[n] end
+ for id,n in pairs(names) do
+  local rank=out[id] or out[n]
+  if rank then out[id],out[n]=rank,rank end
+ end
  return out
+end
+function a.money(copper)
+ local n=math.floor(copper or 0)
+ return ("%dg %02ds %02dc"):format(math.floor(n/10000),math.floor(n/100)%100,n%100)
 end
 function a.known(id)
  if IsPlayerSpell and IsPlayerSpell(id) then return true end

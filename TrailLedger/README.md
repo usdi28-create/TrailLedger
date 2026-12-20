@@ -1,16 +1,24 @@
-# Trail Ledger 3.0.0-alpha5
+# Trail Ledger 3.0.0-alpha6
 
 Personal English-language WoW Forever build for interface 16001. No required addons. Data is included. Auctionator, if present, can supply cached prices. This is an offline-tested alpha. A real-client test is still needed.
 
 ## Installation
 
-1. Close WoW Forever and [download TrailLedger-3.0.0-alpha5.zip](https://github.com/usdi28-create/TrailLedger/raw/main/TrailLedger-3.0.0-alpha5.zip).
+1. Close WoW Forever and [download TrailLedger-3.0.0-alpha6.zip](https://github.com/usdi28-create/TrailLedger/raw/main/TrailLedger-3.0.0-alpha6.zip).
 2. Extract the ZIP directly into `_forever_/Interface/AddOns/`. If prompted, merge the existing TrailLedger folder and replace its files. Turn off any option to create an extra folder named after the ZIP.
 3. Start the game, enable Trail Ledger and type `/trailledger options`.
 
 The file should be at `_forever_/Interface/AddOns/TrailLedger/TrailLedger.toc`. No installer is required. GitHub’s **Code → Download ZIP** contains the whole development project, so use the addon download above.
 
-## Terrain navigation in Alpha 5
+## Character settings and tracking in Alpha 6
+
+**Options → Character profiles** or `/trail profiles` shows the active character and the latest settings saved for each character used with Alpha 6. Log into a character to edit their settings. Profiles are identified by character GUID and labeled with name and realm. The existing per-character settings and route history stay in place. The account-wide list stores summaries locally and updates on logout or reload.
+
+**Trades** shows learned professions, recipes, materials and gathering guides. Learning or dropping a profession refreshes the list. The journal header displays gold, silver, copper and open / total equipped bag slots. A second count excludes specialty bags when present.
+
+**Plan run** starts the selected dungeon immediately. The tracker appears and the compass guides you to reachable pickups followed by the outdoor entrance. The minimap line respects your display preference. A new plan replaces previous run stops and keeps manual waypoints afterward. If there is no mapped connection, the tracker shows the entrance coordinates until guidance becomes available. Use `/trail route` to switch back to leveling.
+
+## Terrain navigation
 
 Use `/trailledger terrain` outside combat to show the tracker and enable the turquoise minimap route. In **Options**, **Terrain routing** controls how directions are calculated and **Minimap line** controls drawing. The compass uses the same directions. The minimap overlay stays off until enabled. `/trailledger direct` switches to straight lines and `/trailledger line` toggles visibility.
 
@@ -39,7 +47,7 @@ When enabled, left-click the **map icon** on the lower-left minimap rim to open 
 
 Open the main journal with **Journal** on the tracker or `/trail journal`. The seven tabs cover Journey, Dungeons, Equipment, Character, Trades, Travel and Options. Choose a section, search with Enter, then select a result on the left. Scroll the detail pane for long entries. Press Escape to close. The tracker keeps guiding you while you browse.
 
-Select **Track** to follow an entry, **Add stop** to queue its location, or **Plan run** to append dungeon pickups and the entrance. Opening a dungeon selects it for preparation. Back or Next from a single tracked entry returns to your route. Use `/trail options` to adjust journal size, tracker visibility, compact mode, navigation, tooltips, zone hints and Smart priorities. Journal size is capped to fit the screen. `/trail` toggles only the tracker.
+Select **Track** to follow an entry, **Add stop** to queue its location, or **Plan run** to start dungeon navigation. Opening a dungeon selects it for preparation. Back or Next from a single tracked entry returns to your route. Use `/trail options` to adjust journal size, tracker visibility, compact mode, navigation, tooltips, zone hints and Smart priorities. Journal size is capped to fit the screen. `/trail` toggles only the tracker.
 
 Prefix the following commands with `/trail`. Reference searches open in the journal. Route, smart and queue control the tracker directly.
 
@@ -47,7 +55,7 @@ Prefix the following commands with `/trail`. Reference searches open in the jour
 - **smart, log, find <name, ID or zone>, chain <ID>, sweep [zone or all]** show live recommendations, tracked quests, prerequisites and remaining records. Pin a quest to pause reranking. Use skip or restore followed by an ID to change a persistent exclusion.
 - **mode** accepts balanced, speed, equipment, dungeon, completionist, economic, exploration or custom. Example `/trail weights 1 3 2 1 1 1 2` selects custom weights for base XP, gear, chain unlocks, group content, vendor value, unexplored zones and proximity. Values range from 0 to 10. Recommendations estimate suitability, not exact XP per hour.
 - **near, leave, ledger, resume** show local stops, departure checks, history and the previous session. Visited zones, recorded flight masters, runs and boss history start when observed. No missing history is inferred.
-- **dungeons wailing**, then **prep, quests, bosses, diagram, drops** open that wing's records. **plan** appends available pickups and the entrance to your waypoint queue. Rebuild after completing prerequisites. **run** records another run of the selected dungeon. **attune** shows key and attunement chains.
+- **dungeons wailing**, then **prep, quests, bosses, diagram, drops** open that wing's records. **plan** starts a run ahead of manual waypoints. Rebuild after completing prerequisites. **run** records another run of the selected dungeon. **attune** shows key and attunement chains.
 - **add, queue, clear** append the displayed coordinates, follow stops or clear the queue. **flights** shows masters. Use **learned** at a flight page if the visit was missed. **caves** accepts a name. Travel uses mapped crossings, transports and recorded direct flights. Paths are suggestions, not obstacle avoidance. Flight times are estimates. If disconnected, the destination is displayed without an arrow.
 - **class, trainers, spec Beast Mastery, profile hunter** show class information or change stat weights. **pets, rare, abilities Bite** show beasts, diets and training sources. A missing detected rank may already be learned. Check Beast Training.
 - **gear, upgrades, hunt 6469, wish 6469, wish, bis, loot** compare items and plan goals. The wish command with an ID toggles that item. Upgrades shortlists up to 60 candidates using available cached stats and level bands. Bis uses class guide lists. Compare procs, sets and actual weapon damage in game.

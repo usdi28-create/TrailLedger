@@ -172,6 +172,34 @@ if class=="HUNTER" then
   cmd("journal")
   assert(not TrailLedgerJournal:IsShown())
   cmd("route")
+  local manual={title="Manual",body="Saved",zone="The Barrens",x=5,y=20}
+  saved.queue={manual}
+  saved.noArrow=true
+  cmd("")
+  assert(not panel:IsShown())
+  cmd("dungeons wailing")
+  click("Plan run")
+  local count=#saved.queue
+  assert(not TrailLedgerJournal:IsShown() and panel:IsShown() and a.getView()=="queue")
+  assert(a.current==saved.queue[1] and a.current.runName=="Wailing Caverns")
+  assert(saved.queue[count]==manual and saved.queue[count-1].title=="Entrance • Wailing Caverns")
+  assert(TrailLedgerArrow:IsShown() and saved.noArrow)
+  cmd("dungeons wailing")
+  click("Plan run")
+  assert(#saved.queue==count and saved.queue[count]==manual and saved.activeRun=="Wailing Caverns")
+  local first=saved.queue[1]
+  local oldPosition=C_Map.GetPlayerMapPosition
+  C_Map.GetPlayerMapPosition=function()return {GetXY=function()return first.x/100,first.y/100 end}end
+  local oldZone=names[1413]
+  names[1413]=first.zone
+  panel.scripts.OnUpdate(panel,.2)
+  assert(saved.queue[1]~=first and a.current==saved.queue[1])
+  names[1413]=oldZone
+  C_Map.GetPlayerMapPosition=oldPosition
+  saved.noArrow=false
+  cmd("options")
+  click("Character profiles")
+  assert(a.journalState()=="profiles")
  end
 end
 cmd("clear") cmd("dungeons wailing") cmd("plan") assert(#saved.queue>=1)
@@ -261,3 +289,59 @@ assert(saved.noTips and saved.noPins and saved.noLine and not saved.flightTimer)
 cmd("options")
 assert(a.journalState()=="options" and TrailLedgerJournal:IsShown())
 print("Launcher, command isolation, optional hooks and safe mode passed")
+-- Sparse profession indices, a localized name, skill lines and unlearning.
+function GetProfessions() return 2,nil,nil,6 end
+function GetProfessionInfo(i)
+ if i==2 then return "Alchimie",nil,62,150,nil,nil,171 end
+ return "Fishing",nil,10,75,nil,nil,356
+end
+function GetNumSkillLines() return 2 end
+function GetSkillLineInfo(i)
+ if i==1 then return "Enchanting",true,nil,150 end
+ return "Herbalism",false,nil,73
+end
+event("SKILL_LINES_CHANGED")
+assert(a.skill.Alchemy==62 and a.skill[182]==73 and a.skill.Fishing==10 and not a.skill.Enchanting)
+assert(#a.pages("prof","alchemy",{})>0 and #a.pages("prof","mining",{})==0)
+assert(#a.pages("recipes","alchemy",{})>0 and #a.pages("recipes","tailoring",{})==0)
+assert(#a.pages("shopping","alchemy",{})>0 and #a.pages("shopping","tailoring",{})==0)
+assert(#a.pages("gather","herbalism",{})>0 and #a.pages("gather","mining",{})==0)
+assert(not a.serviceKnown("Mining Trainer") and a.serviceKnown("Alchemy Trainer"))
+cmd("prof")
+assert(#select(2,a.journalState())>0)
+function UnitName() return "First" end
+function GetRealmName() return "Forever" end
+function UnitGUID() return "first" end
+saved.style="speed"
+event("PLAYER_LOGOUT")
+local snapshot=TrailLedgerProfiles.first
+assert(snapshot.title=="First – Forever" and snapshot.body:find("Alchemy 62"))
+GetProfessions=nil
+GetNumSkillLines=nil
+event("SKILL_LINES_CHANGED")
+assert(not a.skill.Alchemy and #select(2,a.journalState())==0)
+function UnitName() return "Second" end
+function UnitGUID() return "second" end
+saved.style="balanced"
+cmd("profiles")
+local _,records=a.journalState()
+assert(records[1].active and records[1].title:find("Second") and records[1].body:find("balanced"))
+assert(snapshot.body:find("speed") and snapshot==TrailLedgerProfiles.first)
+assert(a.money(0)=="0g 00s 00c" and a.money(1230405)=="123g 04s 05c")
+function GetMoney() return 1230405 end
+C_Container.GetContainerNumSlots=function(bag) return bag==0 and 16 or 10 end
+C_Container.GetContainerNumFreeSlots=function(bag) return 3,bag==4 and 1 or 0 end
+C_Container.GetContainerItemInfo=noop
+C_Container.GetContainerItemLink=noop
+cmd("options")
+event("PLAYER_MONEY")
+event("BAG_UPDATE_DELAYED")
+local balance,capacity=false,false
+for _,f in ipairs(frames) do
+ if f.text=="123g 04s 05c" then balance=true end
+ if f.text=="Bags  •  15 / 56 slots open\nGeneral  •  12 / 46 open" then capacity=true end
+end
+assert(balance and capacity)
+assert(a.pages("economy","",{})[1].body:find("123g 04s 05c"))
+assert(a.dungeon(a.dungeons[5],"prep")[2].body:find("12/46 general slots open"))
+print("Learned professions, character settings, money and capacity passed")

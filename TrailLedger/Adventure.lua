@@ -78,12 +78,12 @@ local function economy(add)
       local ok,p=pcall(auction.GetAuctionPriceByItemID,"TrailLedger",id)
       if ok and type(p)=="number" then market=p end
      end
-     items[#items+1]={title=name.." × "..v.stackCount,body=msg,note=("Vendor %.2fs per unit"):format((price or 0)/100)..(market and (" • AH %.2fs"):format(market/100) or "")}
+     items[#items+1]={title=name.." × "..v.stackCount,body=msg,note="Vendor "..a.money(price).." per unit"..(market and (" • AH "..a.money(market)) or "")}
     end
    end
   end
  end
- add({title="Travel and training fund",body=("Saved %.2fg / %dg\nRepairs quoted %.2fg • remaining %.2fg\nBind: %s"):format(money/10000,a.db.budget,repair/10000,math.max(0,goal+repair-money)/10000,GetBindLocation and GetBindLocation() or "Unknown"),note=a.class=="HUNTER" and ("Ammo in bags: "..ammo..(ammo<200 and " • restock" or "")) or "/trail budget <gold>"})
+ add({title="Travel and training fund",body=("Saved %s / %dg\nRepairs quoted %s • remaining %s\nBind: %s"):format(a.money(money),a.db.budget,a.money(repair),a.money(math.max(0,goal+repair-money)),GetBindLocation and GetBindLocation() or "Unknown"),note=a.class=="HUNTER" and ("Ammo in bags: "..ammo..(ammo<200 and " • restock" or "")) or "/trail budget <gold>"})
  for _,p in ipairs(items) do add(p) end
 end
 function a.pages(mode,t,entries)
@@ -93,7 +93,8 @@ function a.pages(mode,t,entries)
  local z=a.zone()
  local level=UnitLevel("player")
  local function card(title,body,note) add({title=title,body=body,note=note}) end
- if mode=="chain" then
+ if mode=="profiles" then return a.profilePages()
+ elseif mode=="chain" then
   local seen={}
   local function visit(id)
    if not id or seen[id] then return end
@@ -112,15 +113,15 @@ function a.pages(mode,t,entries)
   local d=a.dungeons[db.lastDungeon or 1]
   local unique={}
   for _,r in ipairs(a.dungeon(d,"prep")) do
-   if r.id and r.x and not Q.IsOnQuest(r.id) and a.byID[r.id] and a.state(a.byID[r.id])=="Available" then
-    local key=r.zone..r.x..r.y
-    if not unique[key] then add({title=r.title,body=r.body,zone=r.zone,x=r.x,y=r.y}) unique[key]=true end
+   if r.id and r.zone and r.x and r.y and not Q.IsOnQuest(r.id) and a.byID[r.id] and a.state(a.byID[r.id])=="Available" then
+    local key=table.concat({r.zone,r.x,r.y},":")
+    if not unique[key] then add({title="Pick up • "..r.title,body=r.body,zone=r.zone,x=r.x,y=r.y}) unique[key]=true end
    end
   end
-  add({title=d.title,body=d.body,zone=d.zone,x=d.x,y=d.y})
+  add({title="Entrance • "..d.title,body=d.body,zone=d.zone,x=d.x,y=d.y,entrance=true})
  elseif mode=="recipes" then
   for _,prof in ipairs(keys(a.PROFESSION_RECIPES)) do
-   for _,r in ipairs(a.PROFESSION_RECIPES[prof]) do
+   for _,r in ipairs(a.skill[prof] and a.PROFESSION_RECIPES[prof] or {}) do
     if a.match(prof.." "..r.n,t) then
      local mats={}
      for _,m in ipairs(r.r or {}) do
@@ -129,7 +130,7 @@ function a.pages(mode,t,entries)
      end
      local f=a.PROFESSION_FEES[prof]
      local fee=f and f.fees and f.fees[r.s]
-     local msg=r.rn or (fee and ("Trainer • "..(fee[1]/100).."s")) or (r.start and "Starting recipe" or "Check recipe source")
+     local msg=r.rn or (fee and ("Trainer • "..a.money(fee[1]))) or (r.start and "Starting recipe" or "Check recipe source")
      local item=r.ri and a.hunt(r.ri)
      add({title=r.n,body=prof.." • "..(r.req or "?").."\n"..table.concat(mats,", ").."\n"..msg..(item and item.body or ""),item=r.i,
       zone=item and item.zone,x=item and item.x,y=item and item.y,note="Owned / needed for one craft"})
@@ -192,7 +193,7 @@ function a.pages(mode,t,entries)
    for _,p in ipairs(a.MAP_LANDMARKS.flight) do
     if p[4]:find(a.side) and a.mapName(p[1])==z and not db.flights[flight(p)] then add(a.point({title=p[5],body="Flight master • not recorded",note="/trail learned after visiting",flight=flight(p)},p)) end
    end
-   for _,s in ipairs(a.services[z] or {}) do if a.match(s.title.." "..s.body,t) then add(s) end end
+   for _,s in ipairs(a.services[z] or {}) do if a.serviceKnown(s.body) and a.match(s.title.." "..s.body,t) then add(s) end end
    for _,r in ipairs(localList) do if a.match(r.title,t) then add(a.questCard(r.id)) end end
   end
  elseif mode=="class" then
@@ -227,7 +228,7 @@ function a.pages(mode,t,entries)
     end
    end
   end
-  for _,zone in ipairs(keys(a.services)) do for _,r in ipairs(a.services[zone]) do if a.match(r.body,t~="" and t or "trainer") then add(r) end end end
+  for _,zone in ipairs(keys(a.services)) do for _,r in ipairs(a.services[zone]) do if a.serviceKnown(r.body) and a.match(r.body,t~="" and t or "trainer") then add(r) end end end
  elseif mode=="bis" then
   for _,s in ipairs(keys(a.loadouts[a.class])) do
    if not db.spec or s==db.spec then
@@ -237,12 +238,12 @@ function a.pages(mode,t,entries)
  elseif mode=="prof" or mode=="shopping" then
   for _,name in ipairs(keys(a.PROFESSIONS)) do
    local v=a.PROFESSIONS[name]
-   local skill=a.skill[name] or 0
-   if a.match(name,t) then
+   local skill=a.skill[name]
+   if skill and a.match(name,t) then
     if mode=="prof" then
      card(name.." • "..skill,v.summary,"/trail prof "..name.." • /trail shopping "..name)
      for _,r in ipairs((a.PROFESSION_FEES[name] or {}).ranks or {}) do
-      if r[3]>skill then card(name.." • "..r[1],("Requires skill %d and level %d • %.2fs listed fee"):format(r[5],r[6],r[4]/100),"/trail recipes "..name) break end
+      if r[3]>skill then card(name.." • "..r[1],("Requires skill %d and level %d • %s listed fee"):format(r[5],r[6],a.money(r[4])),"/trail recipes "..name) break end
      end
      for _,text in ipairs(v.gather or {}) do card(name,text) end
      for _,r in ipairs(a.PROFESSION_TRAINERS[name] or {}) do if r[4]:find(a.side) then add(a.point({title=r[2],body=r[3]},{r[5],r[6],r[7]})) end end
@@ -256,7 +257,7 @@ function a.pages(mode,t,entries)
  elseif mode=="gather" then
   for _,name in ipairs(a.GATHER_PROFS) do
    local v=a.GATHER_GUIDE[name]
-   if v and a.match(name,t) then
+   if a.skill[name] and v and a.match(name,t) then
     for _,r in ipairs(v.steps or {}) do
      local names={}
      for _,id in ipairs(r.items or {}) do names[#names+1]=a.item(id) end
@@ -306,7 +307,7 @@ local tabs={
  {"Trainers","trainers"},{"Tames","pets"},{"Rare pets","rare"},{"Pet skills","abilities"},
  {"Flights","flights"},{"Waypoints","queue"},{"Caves","caves"},{"Party","group"},
  {"Prepare","prep"},{"Quests","quests"},{"Bosses","bosses"},{"Drops","drops"}}
-a.views={hunt=true,recipes=true,diagram=true,chain=true,plan=true}
+a.views={profiles=true,hunt=true,recipes=true,diagram=true,chain=true,plan=true}
 for _,t in ipairs(tabs) do a.views[t[2]]=true end
 local sheet
 function a.sheet(panel,p)

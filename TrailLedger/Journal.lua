@@ -66,7 +66,7 @@ local groups={
  {"Character",{"Ledger","ledger"},{"Class","class"},{"Trainers","trainers"},{"Pets","pets"},{"Rare pets","rare"},{"Pet skills","abilities"},{"Activities","Activities"}},
  {"Trades",{"Professions","prof"},{"Recipes","recipes"},{"Materials","shopping"},{"Gathering","gather"},{"Economy","economy"}},
  {"Travel",{"Flights","flights"},{"Waypoints","queue"},{"Caves","caves"},{"Party","group"},{"Resume","resume"}},
- {"Options",{"Display","options"}}
+ {"Options",{"Display","options"},{"Profiles","profiles"}}
 }
 local W,H=960,610
 local win=CreateFrame("Frame","TrailLedgerJournal",UIParent)
@@ -78,8 +78,16 @@ win:SetClampedToScreen(true)
 win:SetMovable(true)
 win:EnableMouse(true)
 win:RegisterForDrag("LeftButton")
-win:SetScript("OnDragStart",function() win:StartMoving() end)
-win:SetScript("OnDragStop",function() win:StopMovingOrSizing() end)
+win:SetScript("OnDragStart",function() if not a.db.locked then win:StartMoving() end end)
+win:SetScript("OnDragStop",function()
+ win:StopMovingOrSizing()
+ local x,y=win:GetCenter()
+ local u,v=UIParent:GetCenter()
+ if x and u then
+  local scale=win:GetEffectiveScale()/UIParent:GetEffectiveScale()
+  a.db.journalPosition={x=x*scale-u,y=y*scale-v}
+ end
+end)
 if UISpecialFrames then table.insert(UISpecialFrames,"TrailLedgerJournal") end
 rect(win,0,0,W,H,ink,.99)
 rect(win,1,1,W-2,70,sea,1,"BORDER")
@@ -91,7 +99,17 @@ for j,points in ipairs({{280,63,365,30,405,47,495,11,570,50,607,32,700,69},{340,
 end
 label(win,81,14,230,"GameFontNormalLarge",gold):SetText("TRAIL LEDGER")
 local subtitle=label(win,81,40,300,"GameFontHighlightSmall",muted)
-local stats=label(win,635,27,250,"GameFontHighlight",mint)
+local stats=label(win,626,12,259,"GameFontHighlight",mint)
+local space=label(win,626,34,259,"GameFontHighlightSmall",pale)
+space:SetJustifyH("RIGHT")
+function a.refreshStats()
+ if not win:IsShown() then return end
+ local free,_,total,specialFree,specialTotal=a.supplies(true)
+ stats:SetText(a.money(GetMoney()))
+ local bags=("Bags  •  %d / %d slots open"):format(free+specialFree,total+specialTotal)
+ if specialTotal>0 then bags=bags..("\nGeneral  •  %d / %d open"):format(free,total) end
+ space:SetText(bags)
+end
 stats:SetJustifyH("RIGHT")
 button(win,902,18,38,34,"X",function() win:Hide() end)
 local browse=at(CreateFrame("Frame",nil,win),0,120,W,488)
@@ -180,7 +198,7 @@ local queue=button(browse,666,421,128,36,"Add stop",function()
   print("Trail Ledger • Added "..detail.title)
  end
 end)
-local plan=button(browse,804,421,116,36,"Plan run",function() a.command("plan") win:Hide() end)
+local plan=button(browse,804,421,116,36,"Plan run",function() api.plan() end)
 local function where(p)
  if p.zone and p.x and p.y then return string.format("%s   %.1f, %.1f",p.zone,p.x,p.y) end
  return p.zone or ""
@@ -198,6 +216,9 @@ draw=function()
  header:SetMaxLines(1)
  heading:SetText(p.title or "No entries")
  local text=p.body or (r and "" or "Try another search or select a different section.")
+ if not r and (view=="prof" or view=="recipes" or view=="shopping" or view=="gather") then
+  text=a.professionList().."\nOnly learned professions are shown. No matching entries in this section."
+ end
  if not r and (view=="hunt" or view=="chain") then text=view=="hunt" and "Enter an item name or ID." or "Enter a quest ID." end
  if p.id and C_QuestLog.IsOnQuest(p.id) then
   for _,obj in ipairs(C_QuestLog.GetQuestObjectives(p.id) or {}) do
@@ -234,7 +255,11 @@ end
 selectRow=function(n) if items[n] then pos=n draw() end end
 local function scaleWindow()
  local fit=math.min((UIParent:GetWidth()-24)/W,(UIParent:GetHeight()-24)/H)
- win:SetScale(math.min(a.db.journalScale or 1,fit))
+ local scale=math.min(a.db.journalScale or 1,fit)
+ win:SetScale(scale)
+ local p=a.db.journalPosition
+ win:ClearAllPoints()
+ win:SetPoint("CENTER",UIParent,"CENTER",p and p.x/scale or 0,p and p.y/scale or 0)
 end
 local function refreshOptions()
  for _,b in ipairs(settings) do b.refresh() end
@@ -252,7 +277,9 @@ local function toggle(name,key,invert,x,y,apply)
  end
  settings[#settings+1]=b
 end
-label(options,36,26,400,"GameFontNormalLarge",gold):SetText("Tracker & navigation")
+local identity=label(options,36,23,577,"GameFontNormalLarge",gold)
+identity:SetMaxLines(1)
+button(options,640,14,278,38,"Character profiles",function() loadView("profiles") end)
 toggle("Show tracker","hidden",true,36,66,function(v) api.visible(not v) end)
 toggle("Compact tracker","compact",false,338,66)
 toggle("Lock positions","locked",false,640,66, function(v) api.lock(v) end)
@@ -264,7 +291,7 @@ toggle("Minimap button","noLauncher",true,36,213,function() a.initMinimap(a.db) 
 toggle("Auctionator prices","auction",false,338,213)
 toggle("Flight timer","flightTimer",false,640,213,a.configureTravel)
 toggle("Zone hints","noHints",true,338,168)
-button(options,640,168,278,38,"Reset positions",function() win:ClearAllPoints() win:SetPoint("CENTER") api.reset() end)
+button(options,640,168,278,38,"Reset positions",function() a.db.journalPosition=nil win:ClearAllPoints() win:SetPoint("CENTER") api.reset() end)
 label(options,36,260,500,"GameFontNormalLarge",gold):SetText("Smart guide priorities")
 for i,name in ipairs({"Balanced","Speed","Equipment","Dungeon","Economic","Exploration","Completionist","Custom"}) do
  local b=button(options,36+(i-1)%4*225,290+math.floor((i-1)/4)*47,208,38,name,function()
@@ -296,9 +323,8 @@ loadView=function(v,q,focus)
  local settingsView=view=="options"
  options:SetShown(settingsView) browse:SetShown(not settingsView)
  subtitle:SetText(a.zone().."   /   Level "..UnitLevel("player"))
- local free=a.supplies()
- stats:SetText(("%dg    •    %d free slots"):format(GetMoney()/10000,free))
- if settingsView then refreshOptions() return end
+ a.refreshStats()
+ if settingsView then identity:SetText("Active profile  •  "..a.characterName()) refreshOptions() return end
  search:SetText(query)
  hint:SetText(({Find="Quest name, ID or zone",Sweep="Zone name or all",Loot="Zone name",hunt="Item name or ID",chain="Quest ID"})[view] or "Filter "..title:lower().." by name")
  local list=api.list(view,native[view] and query or "")
@@ -322,6 +348,12 @@ function a.openJournal(v,q,focus)
  loadView(v or view,q,focus)
 end
 function a.bindJournal(controller) api=controller end
+function a.refreshTrades()
+ if not win:IsShown() or InCombatLockdown() then return end
+ if group==5 or view=="profiles" or view=="ledger" or view=="trainers" or view=="near" then
+  loadView(view,query)
+ end
+end
 function a.journalUpdate(item)
  if not win:IsShown() or not api or InCombatLockdown() or view=="options" then return end
  if search:HasFocus() then return end
